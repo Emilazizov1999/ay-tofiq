@@ -29,7 +29,18 @@ let asleep=!!me().sleep,busy=false,mood='',moodT,typing,talkEnd=0,dancing=0,tool
 const level=()=>Math.floor(Math.sqrt(S.xp/40))+1;
 
 /* ── Sound: original synth effects, wordless mumble, 6/8 dance beat ── */
-let ac;const audio=()=>{if(S.sound===2)return null;try{ac=ac||new(window.AudioContext||webkitAudioContext)();if(ac.state==='suspended')ac.resume()}catch{ac=null}return ac};
+let ac,acBad=false;const session=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t}catch{}};
+const audio=()=>{if(S.sound===2)return null;try{if(ac&&ac.state==='closed')ac=null;if(!ac){session('playback');ac=new(window.AudioContext||webkitAudioContext)()}if(ac.state!=='running')ac.resume().catch(()=>{})}catch{ac=null}return ac};
+/* Phones allow sound only after a finished tap, and can freeze it while the app is in the background.
+   Every tap checks that sound is really running, and builds it anew if it is stuck. */
+const checkAudio=()=>{const a=ac;if(!a)return;const t=a.currentTime;setTimeout(()=>{if(a===ac&&!document.hidden&&(a.state!=='running'||a.currentTime===t))acBad=true},400)};
+let greet=null;
+const unlock=()=>{if(S.sound===2)return;if(acBad){acBad=false;VoiceBox.stop();try{ac?.close().catch(()=>{})}catch{}ac=null}const a=audio();if(!a)return;try{const s=a.createBufferSource();s.buffer=a.createBuffer(1,1,22050);s.connect(a.destination);s.start(0)}catch{}checkAudio();
+ if(greet){const g=greet;greet=null;setTimeout(()=>{if(g.id===sayId&&g.who===S.who&&!asleep&&S.sound===0)speak(g.text)},250)}};
+for(const e of['pointerup','touchend','click','keydown'])addEventListener(e,unlock,{capture:true,passive:true});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){VoiceBox.stop();return}if(ac){audio();checkAudio()}VoiceBox.wake().then(warm)});
+/* load the voices as soon as the game opens, not at the first tap */
+const warm=async()=>{if(S.sound!==0)return;const w=S.who;if(await getVoice(w)&&!navigator.connection?.saveData)VoiceBox.prepare(VOICE[w].m==='kisi'?'fatma':'tofiq')};
 function tone(f,at=0,d=.12,type='sine',v=.12,to=f){const a=audio();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.02)}
 const FX={coin:()=>{tone(880,0,.08,'square',.05);tone(1320,.08,.16,'square',.05)},eat:()=>[0,.16,.32].forEach(t=>tone(190,t,.09,'sawtooth',.07,90)),pop:()=>tone(520,0,.09,'sine',.12,900),bad:()=>tone(200,0,.25,'sawtooth',.06,90),water:()=>tone(900,0,.12,'sine',.03,400),up:()=>[523,659,784,1046].forEach((f,i)=>tone(f,i*.1,.2,'triangle',.12))};
 /* One fixed mumble per character: same pitch, same tune, every time */
@@ -55,10 +66,10 @@ let sayId=0,ttsOff=false;
 const hush=()=>{VoiceBox.stop();tts?.stop?.().catch(()=>{})};
 /* each character's own voice, made on this device; the first use downloads it once */
 const SIZE={kisi:10589285,qadin:10465229};
-VoiceBox.onprogress=(m,n)=>{const b=$('#load');b.hidden=false;b.textContent=`Səs yüklənir ${Math.min(99,Math.round(n/SIZE[m]*100))}%`};
+VoiceBox.onprogress=(m,n)=>{if(m!==VOICE[S.who].m)return;const b=$('#load');b.hidden=false;b.textContent=`Səs yüklənir ${Math.min(99,Math.round(n/SIZE[m]*100))}%`};
 async function getVoice(who){const ok=await VoiceBox.prepare(who);$('#load').hidden=true;return ok}
-async function voiceFor(who,text,id,sec){const ac=audio();if(!ac)return;const fresh=()=>id===sayId&&who===S.who&&S.sound===0&&!asleep;
- try{if(!await getVoice(who)||!fresh())return;talkEnd=0;const m=mood;await VoiceBox.speak(who,text.slice(0,1500),ac,()=>{if(id===sayId){talkEnd=Date.now()+90000;if(m)setMood(m,sec*1000+700)}})}catch{}if(id===sayId)talkEnd=0}
+async function voiceFor(who,text,id,sec){if(!audio())return;const fresh=()=>id===sayId&&who===S.who&&S.sound===0&&!asleep;
+ try{if(!await getVoice(who)||!fresh())return;talkEnd=0;const m=mood;await VoiceBox.speak(who,text.slice(0,1500),audio,()=>{if(id===sayId){talkEnd=Date.now()+90000;if(m)setMood(m,sec*1000+700)}})}catch{}if(id===sayId)talkEnd=0}
 function speak(text,m='sevinc',voice=true){
  const id=++sayId,el=$('#say');clearInterval(typing);el.textContent=text;const sec=clamp(text.length*.062,.9,40);el.classList.toggle('long',text.length>150);el.scrollTop=0;
  if(!asleep)setMood(m,sec*1000+700);talkEnd=Date.now()+sec*1000;
@@ -100,10 +111,10 @@ const micShow=()=>$('#mic').hidden=srOff&&!dict;
 window.claude?.use?.('dictation').then(d=>{dict=d;micShow();if(d){d.onPartial(({text})=>$('#msg').value=text);let full='';d.onFinal(({text})=>{full+=text+' ';$('#msg').value=full.trim()});d.onState(({state})=>{$('#mic').classList.toggle('on',state==='listening');if(state==='idle'&&full.trim()){const t=full.trim();full='';$('#msg').value='';chat(t)}})}}).catch(()=>{});
 $('#mic').onclick=()=>{
  audio();hush();if($('#mic').classList.contains('on')){rec?rec.stop():dict?.stop();return}
- if(!srOff){rec=new SR();rec.lang='az-AZ';rec.interimResults=true;let t='';
+ if(!srOff){session('play-and-record');rec=new SR();rec.lang='az-AZ';rec.interimResults=true;let t='';
   rec.onresult=e=>{t=[...e.results].map(r=>r[0].transcript).join('');$('#msg').value=t};
   rec.onerror=e=>{if(/not-allowed|service|language|audio-capture/.test(e.error)){srOff=true;micShow();$('#say').textContent=dict?'Mikrofonu bir də bas, qədeş!':'Mikrofon burda işləmir, qədeş. Yaz, mən oxuyum!'}};
-  rec.onend=()=>{$('#mic').classList.remove('on');rec=null;if(t.trim()){$('#msg').value='';chat(t.trim())}};
+  rec.onend=()=>{session('playback');$('#mic').classList.remove('on');rec=null;if(t.trim()){$('#msg').value='';chat(t.trim())}};
   try{rec.start();$('#mic').classList.add('on')}catch{srOff=true;rec=null;micShow()}
  }else dict?.start().catch(e=>{if(e?.code==='not_granted'){dict=null;micShow()}});
 };
@@ -279,7 +290,7 @@ function xalca(){
 /* ── Sound button ── */
 function soundIcon(){$('#snd').innerHTML=ICON[['ses','mirt','sus'][S.sound]];$('#snd').setAttribute('aria-label',['Səs: danışır','Səs: mırıldanır','Səssiz'][S.sound])}
 $('#snd').onclick=()=>{S.sound=(S.sound+1)%3;hush();soundIcon();save();speak(['İndi öz səsimlə danışıram!','İndi mırıldanıram, sözü oxu!','Susdum. Amma yazıram ha!'][S.sound],'sevinc')};
-addEventListener('pointerdown',()=>{if(S.sound===0)getVoice(S.who)},{once:true});
+navigator.storage?.persist?.().catch(()=>{});
 /* ── Face loop ── */
 let gx=0,gy=0,blink=2000,next=0;
 function look(e){const r=$('#pet').getBoundingClientRect(),dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height*.32),l=Math.hypot(dx,dy)||1,k=Math.min(1,l/160);gx=dx/l*8*k;gy=dy/l*8*k;next=performance.now()+2500}
@@ -300,6 +311,7 @@ setInterval(()=>{decay(1);if(asleep){add('energy',1.5);if(Math.random()<.35)floa
  if(quiet&&n-lastTouch>28000){lastTouch=n;const p=me();const k=p.food<30?'hungry':p.clean<30?'dirty':p.energy<25?'tired':p.fun<30?'bored':'idle';line(k,k==='idle'?'sevinc':'kedar',!!navigator.userActivation?.hasBeenActive)}
 },1000);
 $('#coinb').onclick=()=>open('manat');badge();$('#send').innerHTML=ICON.send;$('#mic').innerHTML=ICON.mic;micShow();
-drawPet();drawCast();drawRoom();hud();soundIcon();if(asleep){S.room='yataq';drawRoom();bed();line('sleep','')}else speak(pick(sayOf(S.who,returning?'back':'hello')),'sevinc',false);
+drawPet();drawCast();drawRoom();hud();soundIcon();if(asleep){S.room='yataq';drawRoom();bed();line('sleep','')}else{const t=pick(sayOf(S.who,returning?'back':'hello'));speak(t,'sevinc',false);greet={text:t,id:sayId,who:S.who}}
+warm();
 addEventListener('pagehide',save);
 }
