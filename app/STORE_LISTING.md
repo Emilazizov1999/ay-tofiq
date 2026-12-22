@@ -22,5 +22,5 @@ Tofiq Bakıdan olan zarafatcıl bir suitidir. Onun doqquz dostu var və hərəsi
 Reklam yoxdur. Alış yoxdur. Qeydiyyat yoxdur.
 
 ## Privacy answers
-Apple: Data Not Collected. Google: no data collected or shared by the developer.
+The developer collects no data. Characters send unknown questions/words to Wikipedia; review this when answering the Apple and Google privacy forms.
 Check these again if live AI chat, ads or analytics are ever added.

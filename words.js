@@ -61,7 +61,11 @@ const SAY={
  back:['Haradaydun? Çayı üç dəfə qızdırmışam!'],
  hello:{tofiq:'Salam-əleyküm, qədeş! Mən Tofiqəm. Yaz, ya da mikrofonu bas, danışaq!',fatma:'Vuy, xoş gəldün! Mən Fatmayam. Otur, sənə nələr danışacam!',agabala:'Ə, salam! Ağabala burdadı, heç nədən qorxma! ...Çay var?',sona:'Gəl, ay bala, gəl. Sona nənə sənə nanə çayı dəmləyib.'}
 };
-const pick=a=>a[Math.floor(Math.random()*a.length)];
+/* never the same line again until all the others were used: remembers what was said, also after closing the game */
+let USED={},usedN=0;const TPL=new Map();try{USED=JSON.parse(localStorage.getItem('ay-tofiq-said'))||{};usedN=Math.max(0,...Object.values(USED))}catch{}
+const pick=a=>{const r=l=>l[Math.floor(Math.random()*l.length)];if(typeof a[0]!=='string'&&!(Array.isArray(a[0])&&typeof a[0][0]==='string'))return r(a);
+ const k=x=>{x=Array.isArray(x)?x[0]:x;return(TPL.get(x)||x).slice(0,60)};let min=Infinity;for(const x of a)min=Math.min(min,USED[k(x)]||0);const c=r(a.filter(x=>(USED[k(x)]||0)===min));USED[k(c)]=++usedN;
+ const all=Object.keys(USED);if(all.length>900)for(const x of all.sort((p,q)=>USED[p]-USED[q]).slice(0,200))delete USED[x];try{localStorage.setItem('ay-tofiq-said',JSON.stringify(USED))}catch{}return c};
 const norm=s=>s.toLocaleLowerCase('az').replace(/ə/g,'e').replace(/ı/g,'i').replace(/ö/g,'o').replace(/ü/g,'u').replace(/ş/g,'s').replace(/ç/g,'c').replace(/ğ/g,'g');
 let lastLine='';
 let localReply=function(text,who){

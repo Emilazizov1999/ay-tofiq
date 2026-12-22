@@ -21,11 +21,11 @@ const TASKS=[['game',3,60,'3 oyun oyna'],['feed',5,30,'5 dəfə yemək ver'],['c
 const claimable=()=>{const d=day();return !d.gift||TASKS.some((t,i)=>!d.done.includes(i)&&(d.n[t[0]]||0)>=t[1])};
 const badge=()=>$('#coinb').classList.toggle('due',claimable());
 const RATE={food:1/40,clean:1/60,energy:1/70,fun:1/45};
-const decay=sec=>{for(const [w,p] of Object.entries(S.pets))for(const k in RATE)if(p[k]>12)p[k]=Math.max(12,p[k]-RATE[k]*sec*(w==='sona'?.6:w==='agabala'&&k==='energy'?.5:1))};
+const decay=sec=>{for(const [w,p] of Object.entries(S.pets)){if(p.sleep){p.energy=Math.min(100,p.energy+sec);continue}for(const k in RATE)if(p[k]>12)p[k]=Math.max(12,p[k]-RATE[k]*sec*(w==='sona'?.6:w==='agabala'&&k==='energy'?.5:1))}};
 decay(Math.min(Math.max(0,(Date.now()-S.t)/1000)/6,3000));
 const save=()=>{S.t=Date.now();try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 const me=()=>S.pets[S.who];
-let asleep=false,busy=false,mood='',moodT,typing,talkEnd=0,dancing=0,tool='kise';
+let asleep=!!me().sleep,busy=false,mood='',moodT,typing,talkEnd=0,dancing=0,tool='kise';
 const level=()=>Math.floor(Math.sqrt(S.xp/40))+1;
 
 /* ── Sound: original synth effects, wordless mumble, 6/8 dance beat ── */
@@ -45,8 +45,12 @@ const PACE={tofiq:1,fatma:1.12,agabala:.92,sona:.82,alim:.97,cefer:.88,qurban:1.
 async function lockVoice(t){let l=[];try{l=await t.languages?.()||[]}catch{}lang=l.includes('az')?'az':l.includes('tr')?'tr':'en'}
 const forVoice=s=>lang==='az'?s:s.replace(/ə/g,'e').replace(/Ə/g,'E').replace(/x/g,'h').replace(/X/g,'H').replace(/q/g,'g').replace(/Q/g,'G');
 if(window.claude?.use){claude.use('tts').then(async t=>{if(t)await lockVoice(t);tts=t;ttsKnown=true;soundIcon()}).catch(()=>{ttsKnown=true});claude.use('sample').then(async s=>{sampler=s;try{canSearch=!!(s&&(await s.limits()).webSearch)}catch{}}).catch(()=>{})}
+let trBtn;
 function setMood(m,ms=2600){clearTimeout(moodT);mood=m;cls();moodT=setTimeout(()=>{mood='';cls()},ms)}
-function cls(){$('#pet').className=[asleep?'sleep':mood,dancing>Date.now()?'dance':''].join(' ').trim()}
+/* one big movement per action; kept apart from the mood so talking never cuts it off */
+let actT;function act(name,ms=1600){const p=$('#pet');clearTimeout(actT);delete p.dataset.act;void p.offsetWidth;p.dataset.act=name;actT=setTimeout(()=>delete p.dataset.act,ms)}
+const STYLE={tofiq:'yalli',alim:'yavas',fatma:'suzme',cefer:'yalli',agabala:'lezgi',leyla:'suzme',sona:'yavas',qurban:'lezgi',elcin:'lezgi',peri:'suzme'};
+function cls(){$('#pet').dataset.style=STYLE[S.who];$('#pet').className=[asleep?'sleep':mood,dancing>Date.now()?'dance':''].join(' ').trim()}
 let sayId=0,ttsOff=false;
 const hush=()=>{VoiceBox.stop();tts?.stop?.().catch(()=>{})};
 /* each character's own voice, made on this device; the first use downloads it once */
@@ -67,18 +71,28 @@ function speak(text,m='sevinc',voice=true){
 }
 const line=(k,m,v)=>speak(pick(sayOf(S.who,k)),m,v);
 function sources(a){const l=(a||[]).filter(s=>/^https:\/\//.test(s.url)).slice(0,3);if(!l.length)return;const d=document.createElement('div');d.className='src';for(const s of l){const x=document.createElement('a');x.href=s.url;x.target='_blank';x.rel='noopener';try{x.textContent=new URL(s.url).hostname.replace('www.','')}catch{continue}d.append(x)}$('#say').append(d)}
+/* "dance!", "sleep!", "a riddle!" typed or spoken work like the buttons */
+function command(text){const n=norm(text).replace(/[?.!,]/g,' ').trim(),w=S.who,few=n.split(/\s+/).length<6,ok=()=>{tally('chat');return true};
+ if(w==='elcin'&&quiz){const a=quiz[1][quiz[2]];if(n.split(' ').some(x=>x.length>1&&norm(a).split(' ')[0].startsWith(x.slice(0,Math.max(3,x.length-3)))&&x.startsWith(norm(a).slice(0,2)))){$(`#strip [data-o="${quiz[2]}"]`)?.click();return ok()}if(/cavab|bilmirem|de gorum/.test(n)){quiz=null;strip();speak(`Cavab: ${a}! Asan idi də! Bir də deyim?`,'gulus');act('jump',1200);return ok()}}
+ if(w==='leyla'&&(tr.on||parseTr(text).asked)||!few)return false;
+ if(/\breqs|lezgi|yalli|^oyna gorum/.test(n)){dance();return ok()}if(/qidiqla/.test(n)){touch('belly');return ok()}
+ if(/\bhoppan|\btullan/.test(n)){speak(pick(sayOf(w,'dance')),'gulus');act('jump',2600);return ok()}if(/\bfirlan/.test(n)){speak(pick(sayOf(w,'dance')),'gulus');act('twirl',1700);return ok()}if(/el (ele|yelle|salla)/.test(n)){line('hello','sevinc');act('wave',2600);return ok()}
+ if(/^(get )?(yat|yuxula)( |$)/.test(n)){go('yataq');sleep();return ok()}
+ if(w==='elcin'&&/tapmaca/.test(n)||w==='agabala'&&/mesq|idman ed/.test(n)||w==='peri'&&/(alma|bag\w*) .*yig|^yig/.test(n)||w==='cefer'&&/^(mene )?(bir sey|yemek|xorek|pulsuz)\w* .*bisir/.test(n)||w==='fatma'&&/geyimim|qiymet|bal ver|nece gorun|yarasir/.test(n)){skill();return ok()}
+ return false}
 async function chat(text){
  if(busy||!text)return;lastTouch=Date.now();
  if(asleep){line('sleep','',true);return}
- busy=true;$('#say').classList.remove('long');$('#say').textContent=S.who==='alim'?'Hmm, qoy kitablarıma baxım…':'Hmmm… qoy fikirləşim…';const who=S.who,h=hist[who]=hist[who]||[];h.push({role:'user',content:text});let r;
+ if(command(text))return;
+ busy=true;act('think',9000);$('#say').classList.remove('long');$('#say').textContent=S.who==='alim'?'Hmm, qoy kitablarıma baxım…':'Hmmm… qoy fikirləşim…';const who=S.who,h=hist[who]=hist[who]||[];h.push({role:'user',content:text});let r;
  if(sampler)try{
   const ctx=h.slice(-12);while(ctx[0]?.role!=='user')ctx.shift();
   const res=await sampler([{role:'user',content:askPrompt(who,me(),NEED[S.room][1])+'\n\nOyunçunun sözü: '+ctx[0].content},...ctx.slice(1)],{cache:false,...(who==='alim'&&canSearch?{webSearch:true}:{})});
   const x=res.text.replace(/\*\*|^#+ /gm,'').trim(),all=[...x.matchAll(/(sevinc|gulus|heyret|kedar|utan|istek)\s*\|/gi)],k=all[all.length-1];r=k?{mood:k[1].toLowerCase(),text:x.slice(k.index+k[0].length).trim()}:{mood:'sevinc',text:x};if(!r.text)r=null;else r.src=res.sources;
  }catch(e){if(e?.code==='not_granted')sampler=null}
- r=r||anyReply(text,who);busy=false;if(!/^(sevinc|gulus|heyret|kedar|utan|istek)$/.test(r.mood))r.mood='sevinc';
+ r=r||await smartReply(text,who);busy=false;delete $('#pet').dataset.act;if(!/^(sevinc|gulus|heyret|kedar|utan|istek)$/.test(r.mood))r.mood='sevinc';
  h.push({role:'assistant',content:r.mood+'|'+r.text});if(h.length>24)h.splice(0,2);
- if(who!==S.who)return;speak(r.text,r.mood);sources(r.src);if(who==='qurban')saz();tally('chat');add('fun',4);xp(who==='alim'?4:2);
+ if(who!==S.who)return;speak(r.text,r.mood);sources(r.src);if(who==='qurban'&&r.text.includes('\n')){saz();act('saz',3400)}if(who==='sona'&&r.text.length>150)act('rock',12000);if(who==='tofiq'&&r.mood==='gulus')act('laugh',2200);tally('chat');add('fun',4);xp(who==='alim'?4:2);
 }
 /* mic: recognition in Azerbaijani first, dictation where that is refused */
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let srOff=!SR,dict=null,rec=null;
@@ -97,7 +111,7 @@ $('#chat').onsubmit=e=>{e.preventDefault();audio();const t=$('#msg').value.trim(
 
 /* ── Progress ── */
 function add(k,v){me()[k]=clamp(me()[k]+v);bars()}
-function xp(n){const a=level();S.xp+=n;if(level()>a){const c=25;S.coins+=c;FX.up();float('+'+c,50,40);setTimeout(()=>line('level','gulus'),500)}hud()}
+function xp(n){const a=level();S.xp+=n;if(level()>a){const c=25;S.coins+=c;FX.up();float('+'+c,50,40);setTimeout(()=>{float(`Səviyyə ${level()}!`,38,24);if(!busy&&Date.now()>talkEnd&&!$('#say').matches('.long')){line('level','gulus');act('jump',1860)}},500)}hud()}
 function pay(n){S.coins+=n;hud()}
 function float(t,x,y){const d=document.createElement('div');d.className='fx';d.textContent=t;d.style.cssText=`left:${x}%;top:${y}%`;$('#stage').append(d);setTimeout(()=>d.remove(),1300)}
 function hud(){const l=level(),a=40*(l-1)**2,b=40*l*l;$('#lv').textContent=l;$('#nm').textContent=CAST[S.who].name;$('#xp i').style.width=(S.xp-a)/(b-a)*100+'%';$('#coins').textContent=money(S.coins);save()}
@@ -107,55 +121,56 @@ function bars(){for(const r in NEED){const v=me()[NEED[r][0]],b=$('#r-'+r);b.cla
 const night=()=>{const h=new Date().getHours();return h>=19||h<6};
 function drawPet(){$('#pet').innerHTML=petSVG(S.who,me());cls();bars();$('#msg').placeholder=`${CAST[S.who].name}: “Bir söz de…”`}
 function drawRoom(){$('#bg').innerHTML=`<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">${roomSVG(S.room,S.decor[S.room],night())}</svg>`;for(const r in NEED)$('#r-'+r).setAttribute('aria-pressed',r===S.room);strip()}
-function drawCast(){$('#cast').innerHTML=ORDER.map(k=>`<button data-k="${k}" aria-pressed="${k===S.who}" aria-label="${CAST[k].name}, ${CAST[k].who}">${petSVG(k,S.pets[k],'c'+k).replace('viewBox="0 0 400 560"','viewBox="20 12 360 300"').replace('class="petsvg"','')}</button>`).join('')}
+function drawCast(){$('#cast').innerHTML=ORDER.map(k=>`<button data-k="${k}" class="${S.pets[k].sleep?'zz':''}" aria-pressed="${k===S.who}" aria-label="${CAST[k].name}, ${CAST[k].who}${S.pets[k].sleep?', yatır':''}">${petSVG(k,S.pets[k],'c'+k).replace('viewBox="0 0 400 560"','viewBox="20 12 360 300"').replace('class="petsvg"','')}</button>`).join('')}
 $('#cast').onclick=e=>{const b=e.target.closest('button');if(b)meet(b.dataset.k)};
-function meet(k){if(k===S.who)return;endTrain();quiz=null;asks=false;wake(true);hush();S.who=k;clearFoam();drawPet();drawCast();strip();hud();FX.pop();$(`#cast [data-k=${k}]`)?.scrollIntoView({block:'nearest'});speak(pick(sayOf(k,'hello')))}
+function meet(k){if(k===S.who)return;endTrain();quiz=null;asks=false;hush();const was=asleep;S.who=k;asleep=!!me().sleep;if(asleep&&S.room!=='yataq'){S.last=S.room;S.room='yataq';drawRoom()}else if(was&&!asleep){S.room=S.last||'heyet';drawRoom()}clearFoam();drawPet();bed();drawCast();strip();hud();FX.pop();$(`#cast [data-k=${k}]`)?.scrollIntoView({block:'nearest'});if(asleep){line('sleep','');return}speak(pick(sayOf(k,'hello')));act('wave',1900)}
 function friends(){$('#body').innerHTML=`<div class="friends">${ORDER.map(k=>`<button data-k="${k}" aria-pressed="${k===S.who}">${petSVG(k,S.pets[k],'d'+k).replace('viewBox="0 0 400 560"','viewBox="10 10 380 310"').replace('class="petsvg"','').replace('class="dirt"','display="none"')}<b>${CAST[k].name}</b><i>${CAST[k].who}</i><span>${SKILL[k].d}</span><small>${SKILL[k].p}</small></button>`).join('')}</div><p class="credit">Səslər: Piper və ISSAI KazakhTTS (CC BY 4.0) əsasında, hər personaj üçün dəyişdirilib. <a href="privacy.html">Məxfilik</a></p>`;$('#body').onclick=e=>{const b=e.target.closest('[data-k]');if(b){shut();meet(b.dataset.k)}}}
 /* ── Abilities ── */
 let quiz=null,asks=false,train=null;
 function saz(){const N=[0,0,3,5,3,2,0,-2,0,3,5,7,5,3,2,0];N.forEach((n,i)=>{const t=i*.19,f=220*2**(n/12);tone(f,t,.3,'sawtooth',.05);tone(f*1.5,t+.012,.24,'triangle',.05);if(i%4===0)tone(110,t,.4,'sawtooth',.04)})}
 function endTrain(){if(!train)return;clearTimeout(train.t);train=null}
 function skill(){if(asleep){line('sleep','');return}if(busy)return;const w=S.who;audio();
- if(w==='tofiq'){speak(joke('tofiq'),'gulus');add('fun',5);xp(1)}
- if(w==='alim'){asks=!asks;strip();speak('Buyur, a bala, sualını yaz! Ya da aşağıdakılardan birini seç.','sevinc')}
- if(w==='fatma'){const p=me(),key=[p.hat,p.top,p.acc].join(),sets=['kelagayi,don,sirga','papaq,cuxa,big','ag,cuxa,big','akademik,pencek,pensne','yaylig,arxaliq,eynek','sikke,sal,sirga','araqcin,arxaliq,sirga','saman,bluz,gun','kepka,mayka,gun'],n=[p.hat,p.top,p.acc].filter(x=>x!=='yox').length,v=sets.includes(key)?10:n*2+2+(p.hat.length+p.top.length*3+p.acc.length)%2;
+ if(w==='tofiq'){speak(fresh1(TALK[3][2].tofiq),'gulus');act('laugh',2600);add('fun',5);xp(1)}
+ if(w==='alim'){asks=!asks;strip();act('wave',1400);speak('Buyur, a bala, sualını yaz! Ya da aşağıdakılardan birini seç.','sevinc')}
+ if(w==='fatma'){act('twirl',1700);const p=me(),key=[p.hat,p.top,p.acc].join(),sets=['kelagayi,don,sirga','papaq,cuxa,big','ag,cuxa,big','akademik,pencek,pensne','yaylig,arxaliq,eynek','sikke,sal,sirga','araqcin,arxaliq,sirga','saman,bluz,gun','kepka,mayka,gun'],n=[p.hat,p.top,p.acc].filter(x=>x!=='yox').length,v=sets.includes(key)?10:n*2+2+(p.hat.length+p.top.length*3+p.acc.length)%2;
   S.rated=S.rated||[];const nw=!S.rated.includes(key);if(nw){S.rated.push(key);pay(earn('fatma',v,3));xp(3)}speak(`${v} bal! `+(v>9?'Bıy, bütün Şəki dayanıb mağa baxacax!':v>6?'Yaxşıdı ey, amma bir bəzəh də olsa, göz deşər!':v>3?'Heylə-beylə... Dolaba bir də baxax.':'Bıy, belə çölə çıxmax olar? Güzgü küsəcax!')+(nw&&day().paid.fatma<4?` +${v} manat.`:''),v>6?'sevinc':'heyret')}
- if(w==='cefer'){const wait=240000-(Date.now()-(S.cook||0));if(wait>0){const m=Math.ceil(wait/60000);speak(`Qazan hələ qaynıyır, bajoğlu! ${m} dəqiqə də gözlə. Resept istiyirsən, yaz: “düşbərə necə bişir?”`,'istek');return}if(me().food>96){line('full','utan');return}S.cook=Date.now();const f=pick(FOODS.filter(f=>f.c==='x'&&f.p>15));feed(f.id,true)}
- if(w==='agabala'){if(train)return;if(me().energy<15){line('tired','kedar');return}train={n:0,t:setTimeout(()=>{const n=train.n,c=earn('mesq',Math.min(15,Math.floor(n/4)),5);train=null;pay(c);add('energy',-8);add('fun',8);xp(4);speak(n>30?`${n} dəfə! Pəhləvansan ki, qərdəş! +${c} manat.`:n>12?`${n} dəfə! Pis dəyil, adə, sabah yenə gəl. +${c} manat.`:`Cəmi ${n}? Əş, get bir kabab ye, qayıt! +${c} manat.`,'gulus')},8000)};speak('Başladıx, qərdəş! 8 saniyə mənə toxun, dördəmə! Bir-iki, bir-iki!','heyret',false)}
- if(w==='leyla'){const x=pick(WORDS);speak(sayWord(x),'sevinc');xp(4)}
+ if(w==='cefer'){const wait=240000-(Date.now()-(S.cook||0));if(wait>0){const m=Math.ceil(wait/60000);speak(`Qazan hələ qaynıyır, bajoğlu! ${m} dəqiqə də gözlə. Resept istiyirsən, yaz: “düşbərə necə bişir?”`,'istek');return}if(me().food>96){line('full','utan');return}S.cook=Date.now();const f=pick(FOODS.filter(f=>f.c==='x'&&f.p>15));act('cook',2600);speak('Qazanı qoydum, bir dəqiqə, bajoğlu!','sevinc',false);setTimeout(()=>{if(S.who==='cefer'&&!asleep)feed(f.id,true);else S.cook=0},1500)}
+ if(w==='agabala'){if(train)return;act('lift',2200);if(me().energy<15){line('tired','kedar');return}train={n:0,t:setTimeout(()=>{const n=train.n,c=earn('mesq',Math.min(15,Math.floor(n/4)),5);train=null;pay(c);add('energy',-8);add('fun',8);xp(4);speak(n>30?`${n} dəfə! Pəhləvansan ki, qərdəş! +${c} manat.`:n>12?`${n} dəfə! Pis dəyil, adə, sabah yenə gəl. +${c} manat.`:`Cəmi ${n}? Əş, get bir kabab ye, qayıt! +${c} manat.`,'gulus')},8000)};speak('Başladıx, qərdəş! 8 saniyə mənə toxun, dördəmə! Bir-iki, bir-iki!','heyret',false)}
+ if(w==='leyla'){act('wave',1600);const x=pick(WORDS);speak(sayWord(x),'sevinc');xp(4)}
  if(w==='sona')chat('Mənə qısa bir nağıl danış');
  if(w==='qurban')chat('Mənə yeni bir bayatı qoş');
- if(w==='peri'){const wait=300000-(Date.now()-(S.bag||0));if(wait>0){speak(`Almalar hələ yetişmiyibdü, ${Math.ceil(wait/60000)} dəqiqə də gözlə. ${pick(TIPS)}`,'sevinc');return}S.bag=Date.now();const n=8+Math.floor(Math.random()*8),c=earn('bag',n,8);pay(c);add('fun',6);xp(4);FX.coin();for(let i=0;i<6;i++)setTimeout(()=>{float('●',30+Math.random()*40,20+Math.random()*30);FX.pop()},i*130);speak(`${n} alma yığdux! ${c?`Bazarda satdum: +${c} manat.`:'Bu gün bazar bağlandu, almaları paylıyax!'} ${pick(TIPS)}`,'gulus')}
- if(w==='elcin'){let q;do q=pick(RIDDLES);while(quiz&&q===quiz);quiz=q;strip();speak(q[0],'sevinc')}
+ if(w==='peri'){const wait=300000-(Date.now()-(S.bag||0));if(wait>0){speak(`Almalar hələ yetişmiyibdü, ${Math.ceil(wait/60000)} dəqiqə də gözlə. ${pick(TIPS)}`,'sevinc');return}S.bag=Date.now();act('pick',2800);const n=8+Math.floor(Math.random()*8),c=earn('bag',n,8);pay(c);add('fun',6);xp(4);FX.coin();for(let i=0;i<6;i++)setTimeout(()=>{float('●',30+Math.random()*40,20+Math.random()*30);FX.pop()},i*130);speak(`${n} alma yığdux! ${c?`Bazarda satdum: +${c} manat.`:'Bu gün bazar bağlandu, almaları paylıyax!'} ${pick(TIPS)}`,'gulus')}
+ if(w==='elcin'){let q;do q=pick(RIDDLES);while(quiz&&q===quiz);quiz=q;strip();speak(q[0],'sevinc');act('jump',1300)}
 }
 $('#rooms').innerHTML=Object.entries(NEED).map(([r,[,n]])=>`<button id="r-${r}" data-r="${r}">${ICON[r]}${n}<i><u></u></i></button>`).join('');
 $('#rooms').onclick=e=>{const b=e.target.closest('button');if(b)go(b.dataset.r)};
-function go(r){if(r===S.room)return;wake(true);clearFoam();S.room=r;drawRoom();FX.pop();save()}
+function go(r){if(r===S.room)return;if(asleep){speak(`${CAST[S.who].name} yatağında yatır. Başqa yerə getmək üçün əvvəl onu oyat, ya da soldan başqa dost seç.`,'',false);return}clearFoam();S.room=r;drawRoom();FX.pop();save()}
 function strip(){
- const s=$('#strip'),r=S.room,B=(id,t,on)=>`<button id="${id}" class="${on?'on':''}">${t}</button>`;s.scrollLeft=0;const SP=`<button class="sp" id="a-sp">${SKILL[S.who].b}</button>`;
+ if(S.who!=='leyla')tr.on=false;const s=$('#strip'),r=S.room,B=(id,t,on)=>`<button id="${id}" class="${on?'on':''}">${t}</button>`;s.scrollLeft=0;const SP=`<button class="sp" id="a-sp">${SKILL[S.who].b}</button>`+(S.who==='leyla'?B('a-tr','Tərcümə et',tr.on):'');
  if(quiz){s.innerHTML=quiz[1].map((o,i)=>`<button data-o="${i}">${o}</button>`).join('')+'<button id="a-nq">Başqa tapmaca</button><button id="a-xq">Bağla</button>';return}
  if(asks){s.innerHTML='<button id="a-xq">Bağla</button>'+ASKS.map((q,i)=>`<button data-q="${i}">${q}</button>`).join('');return}
  if(r==='metbex')s.innerHTML=`<button class="sp" id="a-menu">Menyu<br>${FOODS.length} yemək</button>`+SP+FOODS.map(f=>`<button class="food" data-f="${f.id}" aria-label="${f.n}, ${f.p?cost(f)+' manat':'pulsuz'}"><svg viewBox="0 0 100 100">${f.d}</svg>${f.n}<small>${f.p?cost(f)+' ₼':'pulsuz'}</small></button>`).join('');
  if(r==='heyet')s.innerHTML=SP+B('a-reqs','Rəqs et')+(S.who==='tofiq'?'':B('a-zar','Zarafat de'))+B('a-kulek','Xəzri əssin')+B('a-qid','Qıdıqla');
  if(r==='hamam')s.innerHTML=SP+B('a-kise','Kisə və köpük',tool==='kise')+B('a-dus','Su tök',tool==='dus');
- if(r==='yataq')s.innerHTML=B('a-yat',asleep?'İşığı yandır':'İşığı söndür',asleep)+(asleep?'':SP);
+ if(r==='yataq')s.innerHTML=B('a-yat',asleep?'Oyat':'Yatızdır',asleep)+(asleep?'':SP);
 }
 $('#strip').onclick=e=>{const b=e.target.closest('button');if(!b)return;lastTouch=Date.now();const id=b.id;
- if(id==='a-sp')skill();if(id==='a-menu')open('menyu');if(id==='a-nq')skill();if(id==='a-xq'){quiz=null;asks=false;strip()}
+ if(id==='a-sp')skill();if(id==='a-tr'){tr.on=!tr.on;setTr();if(tr.on){act('wave',1400);speak('Davay! Azərbaycanca, ingiliscə, rusca və ya türkcə söz yaz, çevirim.','sevinc');$('#msg').focus()}}if(id==='a-menu')open('menyu');if(id==='a-nq')skill();if(id==='a-xq'){quiz=null;asks=false;strip()}
  if(b.dataset.q)chat(ASKS[b.dataset.q]);
- if(b.dataset.o&&quiz){const ok=+b.dataset.o===quiz[2],a=quiz[1][quiz[2]];if(ok){quiz=null;strip();const c=earn('tapmaca',10,5);pay(c);FX.coin();xp(3);speak(`Tapdın! ${a}! `+(c?'Al, 10 manat. Bir də deyim?':'Bu günlük pulum bitdi da, amma tapmacam çoxdu!'),'gulus')}else{b.disabled=true;b.style.opacity=.4;FX.bad();speak('Yo-o-ox! Bir də fikirləş də!','gulus')}}
+ if(b.dataset.o&&quiz){const ok=+b.dataset.o===quiz[2],a=quiz[1][quiz[2]];if(ok){quiz=null;strip();act('jump',1900);const c=earn('tapmaca',10,5);pay(c);FX.coin();xp(3);speak(`Tapdın! ${a}! `+(c?'Al, 10 manat. Bir də deyim?':'Bu günlük pulum bitdi da, amma tapmacam çoxdu!'),'gulus')}else{b.disabled=true;b.style.opacity=.4;FX.bad();act('shake',500);speak('Yo-o-ox! Bir də fikirləş də!','gulus')}}
  if(b.dataset.f){if(!dragged)feed(b.dataset.f);dragged=false}
- if(id==='a-reqs')dance();if(id==='a-zar'){speak(joke(S.who),'gulus');add('fun',5);xp(1)}
+ if(id==='a-reqs')dance();if(id==='a-zar'){speak(joke(S.who),'gulus');act('laugh',2600);add('fun',5);xp(1)}
  if(id==='a-kulek')wind();if(id==='a-qid')touch('belly');
  if(id==='a-kise'){tool='kise';strip();$('#say').textContent='Barmağınla üstümdə gəzdir, köpüklə məni!'}
  if(id==='a-dus'){tool='dus';strip();shower()}
  if(id==='a-yat')asleep?wake():sleep();
 };
+setTr=()=>{strip();$('#msg').placeholder=tr.on?'Tərcümə üçün söz yaz…':`${CAST[S.who].name}: “Bir söz de…”`};
 /* ── Food ── */
 let dragged=false;
 const cost=f=>S.who==='cefer'?Math.ceil(f.p*.75):S.who==='peri'&&f.c==='i'?Math.ceil(f.p/2):f.p;
 function feed(id,free){const f=FOODS.find(x=>x.id===id),pr=free?0:cost(f);if(me().food>96){line('full','utan');return}if(S.coins<pr){line('poor','kedar');FX.bad();return}
- S.coins-=pr;FX.eat();chew=Date.now()+900;tally('feed');add('food',f.food);add('fun',f.fun);add('clean',-3);xp(4);float('+'+f.food,54,34);setTimeout(()=>speak((free?`Buyur, bajoğlu, ${f.n}! Pulsuzdu, bişirmişəm! `:'')+(free?'':foodSay(S.who,f)),'istek'),900)}
+ S.coins-=pr;FX.eat();chew=Date.now()+1500;act('eat',1500);tally('feed');add('food',f.food);add('fun',f.fun);add('clean',-3);xp(4);float('+'+f.food,54,34);const eater=S.who;setTimeout(()=>S.who===eater&&!asleep&&speak((free?`Buyur, bajoğlu, ${f.n}! Pulsuzdu, bişirmişəm! `:'')+(free?'':foodSay(S.who,f)),'istek'),900)}
 let chew=0;
 $('#strip').addEventListener('pointerdown',e=>{const b=e.target.closest('.food');if(!b)return;dragged=false;const y0=e.clientY;let g;
  const mv=v=>{if(!g&&y0-v.clientY>14){g=document.createElement('div');g.id='ghost';g.innerHTML=b.querySelector('svg').outerHTML;document.body.append(g);dragged=true}if(g){g.style.left=v.clientX+'px';g.style.top=v.clientY+'px';look(v);chew=near(v)?Date.now()+150:chew}};
@@ -163,37 +178,38 @@ $('#strip').addEventListener('pointerdown',e=>{const b=e.target.closest('.food')
  const up=v=>{removeEventListener('pointermove',mv);removeEventListener('pointerup',up);removeEventListener('pointercancel',up);if(g){g.remove();if(v.type==='pointerup'&&near(v))feed(b.dataset.f);setTimeout(()=>dragged=false,50)}};
  addEventListener('pointermove',mv);addEventListener('pointerup',up);addEventListener('pointercancel',up)});
 /* ── Sleep ── */
-function sleep(){asleep=true;hush();$('#stage').classList.add('night');mood='';cls();strip();line('sleep','')}
-function wake(quiet){if(!asleep)return;asleep=false;$('#stage').classList.remove('night');cls();strip();if(!quiet){line('wake','heyret');xp(3)}}
+function sleep(){asleep=me().sleep=true;hush();mood='';delete $('#pet').dataset.act;dancing=0;cls();bed();drawCast();strip();line('sleep','');save()}
+function bed(){$('#stage').classList.toggle('night',asleep);$('#bed').innerHTML=asleep?bedSVG(S.who,me()):''}
+function wake(quiet){if(!asleep)return;asleep=me().sleep=false;bed();cls();drawCast();strip();save();if(!quiet){line('wake','heyret');act('stretch',1600);xp(3)}}
 /* ── Bath ── */
 let foam=[];const clearFoam=()=>{foam.forEach(f=>f.remove());foam=[]};
-function scrub(e){const r=$('#stage').getBoundingClientRect(),s=16+Math.random()*30,d=document.createElement('div');d.className='foam';d.style.cssText=`width:${s}px;height:${s}px;left:${e.clientX-r.left-s/2+(Math.random()-.5)*30}px;top:${e.clientY-r.top-s/2+(Math.random()-.5)*30}px`;$('#stage').append(d);foam.push(d);if(foam.length>70)foam.shift().remove();add('clean',.45);if(foam.length%9===0)FX.water();if(foam.length===12)line('bath','gulus')}
-function shower(){const w=$('#stage').clientWidth;for(let i=0;i<60;i++)setTimeout(()=>{const d=document.createElement('div');d.className='drop';d.style.left=w/2+(Math.random()-.5)*230+'px';d.style.top='18%';$('#stage').append(d);setTimeout(()=>d.remove(),600);if(i%6===0)FX.water()},i*28);
+function scrub(e){const r=$('#stage').getBoundingClientRect(),s=16+Math.random()*30,d=document.createElement('div');d.className='foam';d.style.cssText=`width:${s}px;height:${s}px;left:${e.clientX-r.left-s/2+(Math.random()-.5)*30}px;top:${e.clientY-r.top-s/2+(Math.random()-.5)*30}px`;$('#stage').append(d);foam.push(d);if(foam.length>70)foam.shift().remove();add('clean',.45);if(foam.length%6===1)act('wash',900);if(foam.length%9===0)FX.water();if(foam.length===12)line('bath','gulus')}
+function shower(){act('shake',1900);const w=$('#stage').clientWidth;for(let i=0;i<60;i++)setTimeout(()=>{const d=document.createElement('div');d.className='drop';d.style.left=w/2+(Math.random()-.5)*230+'px';d.style.top='18%';$('#stage').append(d);setTimeout(()=>d.remove(),600);if(i%6===0)FX.water()},i*28);
  const n=foam.length;setTimeout(()=>{foam.forEach(f=>{f.style.opacity=0;f.style.transform='translateY(60px)'});setTimeout(clearFoam,500);if(n>10){add('clean',30);xp(5);tally('wash');line('clean','sevinc')}else speak('Əvvəl köpük, sonra su! Hamamın qanunu budur.','heyret')},1200)}
 /* ── Touch ── */
 let pokes=[],stroke=0,down=null,lastTouch=Date.now();
-function touch(k){if(asleep){line('sleep','');return}lastTouch=Date.now();const m={pet:'sevinc',belly:'gulus',foot:'heyret',nose:'heyret',poke:'kedar'}[k];const p=$('#pet');p.classList.remove('jolt');line(k,m);p.classList.add('jolt');setTimeout(()=>p.classList.remove('jolt'),350);FX.pop();add('fun',k==='poke'?-2:3);xp(1)}
-$('#pet').addEventListener('pointerdown',e=>{audio();if(train){train.n++;FX.pop();float(train.n,45+Math.random()*10,40);$('#pet').classList.toggle('jolt');return}down=e;stroke=0;try{$('#pet').setPointerCapture(e.pointerId)}catch{}if(S.room==='hamam'&&tool==='kise')scrub(e)});
+function touch(k){if(asleep){line('sleep','');return}lastTouch=Date.now();const m={pet:'sevinc',belly:'gulus',foot:'heyret',nose:'heyret',poke:'kedar'}[k];const p=$('#pet');p.classList.remove('jolt');line(k,m);act({pet:'cuddle',belly:'tickle',foot:'jump',nose:'back',poke:'shake'}[k],{pet:2200,belly:2600,foot:1240,nose:700,poke:900}[k]);FX.pop();add('fun',k==='poke'?-2:3);xp(1)}
+$('#pet').addEventListener('pointerdown',e=>{audio();if(train){train.n++;FX.pop();float(train.n,45+Math.random()*10,40);act('jack',400);return}down=e;stroke=0;try{$('#pet').setPointerCapture(e.pointerId)}catch{}if(S.room==='hamam'&&tool==='kise')scrub(e)});
 $('#pet').addEventListener('pointermove',e=>{if(!down)return;stroke+=Math.abs(e.movementX||0)+Math.abs(e.movementY||0);if(S.room==='hamam'&&tool==='kise')scrub(e)});
 $('#pet').addEventListener('pointerup',e=>{if(!down)return;down=null;if(S.room==='hamam'&&tool==='kise')return;const r=$('#pet').getBoundingClientRect(),x=(e.clientX-r.left)/r.width*400,y=(e.clientY-r.top)/r.height*560;
  if(stroke>90)return touch(y<300?'pet':'belly');const n=Date.now();pokes=pokes.filter(t=>n-t<2500);pokes.push(n);if(pokes.length>4){pokes=[];return touch('poke')}
  touch(y>495?'foot':y>290?'belly':Math.abs(x-200)<38&&y>185?'nose':'pet')});
 $('#pet').addEventListener('pointercancel',()=>down=null);
 /* ── Dance ── */
-function dance(){if(asleep)return;if(me().energy<15){line('tired','kedar');return}dancing=Date.now()+6400;clearTimeout(moodT);mood='';line('dance','',false);clearTimeout(moodT);mood='';cls();beat();add('fun',S.who==='qurban'?28:14);add('energy',-6);xp(4);setTimeout(cls,6450)}
+function dance(){if(asleep){line('sleep','');return}if(me().energy<15){line('tired','kedar');act('stretch',1600);return}delete $('#pet').dataset.act;dancing=Date.now()+6400;clearTimeout(moodT);mood='';line('dance','',false);clearTimeout(moodT);mood='';cls();beat();add('fun',S.who==='qurban'?28:14);add('energy',-6);xp(4);setTimeout(cls,6450)}
 /* ── Xəzri: the north wind steals the hat ── */
 let hatAway=false;
 function wind(){if(hatAway||asleep||S.room!=='heyet')return;const h=HATS[me().hat];if(!h.d){speak('Papağım yoxdur ki, külək nə aparsın? Dolabdan birini ver!','gulus');return}
- hatAway=true;line('wind','heyret');for(let i=0;i<9;i++)tone(300+Math.random()*200,i*.16,.4,'sine',.03,200);const g=$('.hatg');g.style.visibility='hidden';
+ hatAway=true;line('wind','heyret');act('blown',5200);for(let i=0;i<9;i++)tone(300+Math.random()*200,i*.16,.4,'sine',.03,200);const g=$('.hatg');g.style.visibility='hidden';
  const b=document.createElement('button');b.id='flyhat';b.setAttribute('aria-label','Papağı tut');b.innerHTML=`<svg viewBox="-140 -90 280 210">${h.d}</svg>`;$('#stage').append(b);const w=$('#stage').clientWidth,H=$('#stage').clientHeight,dir=Math.random()<.5?1:-1,t0=performance.now(),T=calm?9000:5200;let live=true;
- const end=ok=>{if(!live)return;live=false;b.remove();hatAway=false;const g=$('.hatg');if(g)g.style.visibility='';if(ok){FX.coin();const c=earn('xezri',S.who==='tofiq'?30:15,8);pay(c);add('fun',10);xp(6);speak(pick(sayOf(S.who,'caught')).replace(/ \+15.*$/,c?` +${c} manat.`:' Bu günlük manat bəsdi.'),'gulus')}else line('lost','kedar')};
+ const end=ok=>{if(!live)return;live=false;b.remove();hatAway=false;const g=$('.hatg');if(g)g.style.visibility='';delete $('#pet').dataset.act;if(ok){act('jump',1240);FX.coin();const c=earn('xezri',S.who==='tofiq'?30:15,8);pay(c);add('fun',10);xp(6);speak(pick(sayOf(S.who,'caught')).replace(/ \+15.*$/,c?` +${c} manat.`:' Bu günlük manat bəsdi.'),'gulus')}else line('lost','kedar')};
  b.onpointerdown=()=>end(true);b.onclick=()=>end(true);
  (function fly(n){if(!live)return;const p=(n-t0)/T;if(p>1)return end(false);b.style.transform=`translate(${w/2-60+dir*Math.sin(p*9)*w*.36*Math.min(1,p*3)}px,${H*(.2+.22*Math.sin(p*14))+p*H*.15}px) rotate(${calm?0:p*900*dir}deg)`;requestAnimationFrame(fly)})(t0);
 }
 /* ── Sheets: wardrobe, games, dictionary ── */
-let stopGame=null;
-function open(k){wake(true);$('#sheet').hidden=false;$('#body').innerHTML='';$('#ttl').textContent={dolab:'Dolab',oyun:'Oyunlar',luget:'Bakı lüğəti',dost:'Dostlar',menyu:'Menyu',otaq:'Dekor',manat:'Manat qazan'}[k];({dolab:()=>shop('dolab','hat'),otaq:()=>shop('otaq','wall'),manat:wallet,oyun:games,luget:()=>luget(),dost:friends,menyu:()=>menu('x')})[k]();$('#shut').focus()}
-function shut(){stopGame?.();stopGame=null;$('#sheet').hidden=true;save()}
+let stopGame=null,dressed=false;
+function open(k){$('#sheet').hidden=false;$('#body').innerHTML='';$('#ttl').textContent={dolab:'Dolab',oyun:'Oyunlar',luget:'Bakı lüğəti',dost:'Dostlar',menyu:'Menyu',otaq:'Dekor',manat:'Manat qazan'}[k];({dolab:()=>shop('dolab','hat'),otaq:()=>shop('otaq','wall'),manat:wallet,oyun:games,luget:()=>luget(),dost:friends,menyu:()=>menu('x')})[k]();$('#shut').focus()}
+function shut(){stopGame?.();stopGame=null;$('#sheet').hidden=true;save();if(dressed){dressed=false;asleep?bed():act('twirl',1700)}}
 $('#shut').innerHTML=ICON.x;$('#shut').onclick=shut;$('#sheet').onclick=e=>{if(e.target.id==='sheet')shut()};addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)shut()});
 $('#side').onclick=e=>{const b=e.target.closest('button');if(b)open(b.dataset.open)};
 [['dost','Dostlar'],['dolab','Dolab'],['otaq','Dekor'],['oyun','Oyun'],['luget','Lüğət']].forEach(([k,n])=>$('#b-'+k).innerHTML=ICON[k]+n);
@@ -220,7 +236,7 @@ function shop(kind,tab,tryK){
  $('#body').innerHTML=`<div class="shop"><div class="prev">${wear?petSVG(S.who,{...me(),[tab]:k},'v').replace('class="petsvg"','class="still"').replace('class="dirt"','display="none"').replace('viewBox="0 0 400 560"','viewBox="-20 -14 460 580"'):`<svg viewBox="420 0 760 900" preserveAspectRatio="xMidYMax slice">${roomSVG(S.room,{...S.decor[S.room],[tab]:k},night())}</svg>`}<div><b>${o.n}</b>${o.p?`<em style="background:${tc}">${tn}</em>`:''}${act}<span class="chip"><i class="coin"></i>${money(S.coins)}</span></div></div><div class="tabs">${Object.entries(T).map(([t,x])=>`<button data-t="${t}" aria-pressed="${t===tab}">${x[0]}</button>`).join('')}</div><div class="items" data-k="${kind+tab}"><div class="grid">${Object.entries(L).sort((a,b)=>a[1].p-b[1].p).map(([i,x])=>`<button data-i="${i}" aria-pressed="${i===k}" class="${own(i,x)||level()>=LOCK(x.p)?'':'lock'}">${pic(i,x)}${x.n}<small style="color:${own(i,x)?'#2d6b4a':TIER(x.p)[1]}">${i===cur?(wear?'Əynində':'Yerində'):own(i,x)?'Səndə var':level()<LOCK(x.p)?`Səviyyə ${LOCK(x.p)} · ${money(pr(x))}`:money(pr(x))+' manat'}</small></button>`).join('')}</div></div></div>`;
  $('#body .items').scrollTop=top;
  $('#body').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.t)return shop(kind,b.dataset.t);if(b.dataset.i){FX.pop();return shop(kind,tab,b.dataset.i)}
-  if(b.id==='buy'){if(!mine){if(S.coins<pr(o)||level()<lk)return;S.coins-=pr(o);S.own.push(ns+k);FX.up();xp(Math.min(40,8+Math.round(o.p/150)))}else FX.pop();at[tab]=k;if(wear){drawPet();drawCast();line('dress','sevinc',false)}else drawRoom();hud();shop(kind,tab)}};
+  if(b.id==='buy'){if(!mine){if(S.coins<pr(o)||level()<lk)return;S.coins-=pr(o);S.own.push(ns+k);FX.up();xp(Math.min(40,8+Math.round(o.p/150)))}else FX.pop();at[tab]=k;if(wear){drawPet();drawCast();dressed=true;line('dress','sevinc',false)}else drawRoom();hud();shop(kind,tab)}};
 }
 function wallet(){const d=day();$('#body').innerHTML=`<div class="tasks"><button data-c="gift" ${d.gift?'disabled':''}><b>Günün hədiyyəsi</b><span>Ardıcıl ${d.streak+(d.gift?0:1)}. gün. Hər gün gəlsən, hədiyyə böyüyür!</span><em>${d.gift?'Alındı':'+'+GIFT[Math.min(6,d.streak)]+' manat al'}</em></button>${TASKS.map((t,i)=>{const n=Math.min(t[1],d.n[t[0]]||0),ok=n>=t[1],dn=d.done.includes(i);return `<button data-c="${i}" ${dn||!ok?'disabled':''}><b>${t[3]}</b><span class="bar"><i style="width:${n/t[1]*100}%"></i></span><em>${dn?'Alındı':ok?'+'+t[2]+' manat al':`${n}/${t[1]} · ${t[2]} manat`}</em></button>`}).join('')}<p>Ən çox manat oyunlardan gəlir. Səviyyən qalxdıqca oyunlar daha çox verir: indi +${Math.min(100,(level()-1)*5)}%.</p><button class="big" id="togames">Oyunlara keç</button></div>`;
  $('#body').onclick=e=>{const b=e.target.closest('button');if(!b)return;if(b.id==='togames')return games();const c=b.dataset.c;if(c==='gift'){if(d.gift)return;pay(GIFT[Math.min(6,d.streak)]);d.streak++;d.gift=true}else{const t=TASKS[c];if(d.done.includes(+c)||(d.n[t[0]]||0)<t[1])return;d.done.push(+c);pay(t[2]);xp(5)}FX.coin();badge();save();wallet()}}
@@ -271,18 +287,19 @@ $('#stage').addEventListener('pointermove',look);
 let m=0;
 (function face(n){const p=$('#pet');if(n>next){gx=(Math.random()-.5)*12;gy=(Math.random()-.5)*6;next=n+1500+Math.random()*2500}if(n>blink+130)blink=n+1800+Math.random()*3200;
  const now=Date.now(),talk=now<talkEnd&&!asleep,want=now<chew?.5+.5*Math.sin(n/50):talk?.25+.75*Math.abs(Math.sin(n/83)*Math.sin(n/211+1)):asleep?.22+.1*Math.sin(n/700):mood==='gulus'?.8:mood==='heyret'?.7:0;m+=(want-m)*.4;
+ if(!!p.dataset.talk!==talk)talk?p.dataset.talk=1:delete p.dataset.talk;
  const o=p.querySelector('.open');if(o){o.style.transform=`scale(${.72+m*.3},${m.toFixed(3)})`;o.style.opacity=m>.06?1:0;p.querySelector('.smile').style.opacity=m>.06?0:1;
   const lid=asleep?1:n>blink?1:mood==='gulus'?.5:mood==='utan'||mood==='kedar'?.38:me().energy<25?.45:mood==='heyret'?0:.1,h=CAST[S.who].eye[3]*2;p.querySelectorAll('.lid').forEach(l=>l.style.transform=`translateY(${lid*h}px)`);p.querySelectorAll('.pupil').forEach(l=>l.style.transform=`translate(${gx}px,${gy}px)`)}
  requestAnimationFrame(face)})(0);
 /* ── Clock ── */
 let nextWind=Date.now()+70000,wasNight=night();
-setInterval(()=>{decay(1);if(asleep){add('energy',2.2);if(Math.random()<.2)float('Z',52+Math.random()*8,22);if(me().energy>=100)wake()}else bars();
+setInterval(()=>{decay(1);if(asleep){add('energy',1.5);if(Math.random()<.35)float('Z',22+Math.random()*10,52)}else bars();
  if(Math.round(Date.now()/1000)%5===0){save();badge()}if(night()!==wasNight){wasNight=night();drawRoom()}
  const n=Date.now(),quiet=n>talkEnd&&!busy&&!quiz&&!asks&&!train&&!$('#say').matches('.long')&&!asleep&&$('#sheet').hidden&&!$('#msg').value&&!document.hidden;
  if(quiet&&S.room==='heyet'&&n>nextWind&&!calm){nextWind=n+80000+Math.random()*60000;lastTouch=n;return wind()}
  if(quiet&&n-lastTouch>28000){lastTouch=n;const p=me();const k=p.food<30?'hungry':p.clean<30?'dirty':p.energy<25?'tired':p.fun<30?'bored':'idle';line(k,k==='idle'?'sevinc':'kedar',!!navigator.userActivation?.hasBeenActive)}
 },1000);
 $('#coinb').onclick=()=>open('manat');badge();$('#send').innerHTML=ICON.send;$('#mic').innerHTML=ICON.mic;micShow();
-drawPet();drawCast();drawRoom();hud();soundIcon();speak(pick(sayOf(S.who,returning?'back':'hello')),'sevinc',false);
+drawPet();drawCast();drawRoom();hud();soundIcon();if(asleep){S.room='yataq';drawRoom();bed();line('sleep','')}else speak(pick(sayOf(S.who,returning?'back':'hello')),'sevinc',false);
 addEventListener('pagehide',save);
 }

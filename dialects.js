@@ -43,8 +43,8 @@ alim:{rule:'QUBADLI (keçid) şivəsi, qərb və cənub dialektlərinin qarış�
 DIA.elcin.s.belly=['Ha-ha-ha! Bəsdi də, bəsdi, qarnım tutdu gülməkdən!'];DIA.elcin.s.caught=['Tutdun! Sən vabşe super qaqaşsan! +15 manat.'];DIA.alim.t.soyus=['Elə demə, a bala. Söz də əməldi, düşün, sora de.'];
 /* topic keys, in the order of TALK */
 const TOPIC=['salam','hal','ad','zarafat','yemek','cay','hava','yer','sevgi','keder','ders','oyun','mahni','sagol','helelik','soyus','yas','novruz'];
-const sayOf=(who,k)=>DIA[who]?.s[k]||(Array.isArray(SAY[k])?SAY[k]:[SAY[k][who]]);
-const foodSay=(who,f)=>who==='tofiq'?f.say:DIA[who].home[f.id]||pick(DIA[who].food).replace('{n}',f.n);
+let sayOf=(who,k)=>DIA[who]?.s[k]||(Array.isArray(SAY[k])?SAY[k]:[SAY[k][who]]);
+let foodSay=(who,f)=>who==='tofiq'?f.say:DIA[who].home[f.id]||pick(DIA[who].food).replace('{n}',f.n);
 const joke=who=>pick(who==='tofiq'?TALK[3][2].tofiq:DIA[who].t.zarafat);
 const TOFIQ_REPLY=localReply;
 localReply=function(text,who){

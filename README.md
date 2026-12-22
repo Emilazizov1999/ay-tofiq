@@ -10,3 +10,5 @@ The game is plain static files in this folder. There is no build step for the we
 
 ## Credits
 Voices are made with Piper and ISSAI KazakhTTS (CC BY 4.0), modified for each character. Speech engine: ONNX Runtime Web (MIT). Font: Baloo 2 (OFL).
+
+Alim's and Leyla's extra answers come from Wikipedia (CC BY-SA 4.0).

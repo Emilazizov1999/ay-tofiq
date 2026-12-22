@@ -14,7 +14,6 @@ body{background:var(--red);color:var(--ink);font:500 16px/1.35 "Baloo 2","Trebuc
 button{font:inherit;color:inherit;border:0;background:none;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent}
 button:focus-visible,input:focus-visible{outline:3px solid var(--sea);outline-offset:2px;box-shadow:0 0 0 2px #fff}
 svg{display:block}[hidden]{display:none!important}
-@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style></head><body>
 <style>
 #stage{flex:1;position:relative;overflow:hidden;background:#2aa3c0;touch-action:none}
@@ -27,8 +26,6 @@ svg{display:block}[hidden]{display:none!important}
 .lid,.pupil{transition:transform .12s}.brows path{transition:transform .25s}.dirt{opacity:0;transition:opacity .6s}
 @keyframes breathe{50%{transform:scale(1.012,.985)}}
 @keyframes nod{30%{transform:rotate(-2deg)}70%{transform:rotate(2deg)}}
-.dance .whole{animation:dance .8s ease-in-out infinite}.dance .r .sw{animation:up .8s ease-in-out infinite}.dance .l .sw{animation:up .8s ease-in-out infinite reverse}
-@keyframes dance{0%,100%{transform:translateX(-14px) rotate(-5deg)}25%{transform:translateY(-16px)}50%{transform:translateX(14px) rotate(5deg)}75%{transform:translateY(-16px)}}
 @keyframes up{0%,100%{transform:rotate(-125deg)}50%{transform:rotate(-70deg)}}
 .gulus .whole{animation:laugh .28s ease-in-out infinite}@keyframes laugh{50%{transform:translateY(-7px) scale(1.02,.98)}}
 .heyret .r .sw,.heyret .l .sw{transform:rotate(-95deg)}.sevinc .r .sw{animation:wave .5s ease-in-out 3}@keyframes wave{0%,100%{transform:rotate(-100deg)}50%{transform:rotate(-135deg)}}
@@ -59,7 +56,7 @@ svg{display:block}[hidden]{display:none!important}
 #flyhat{position:absolute;width:120px;height:90px;z-index:7}#flyhat svg{width:100%;height:100%}
 </style>
 <main id="stage"><div id="bg"></div>
-<div id="pet" role="img" aria-label="Personaj"></div><div id="dark"></div>
+<div id="pet" role="img" aria-label="Personaj"></div><div id="bed"></div><div id="dark"></div>
 <div id="top"><div class="chip" id="lvl"><b id="lv">1</b><span id="nm">Tofiq</span><span id="xp"><i></i></span></div><button class="chip" id="coinb" aria-label="Manat qazan"><span class="coin"></span><span id="coins">0</span><b>+</b></button><span style="flex:1"></span><claude-share></claude-share><button class="round" id="snd" aria-label="Səs"></button></div>
 <div id="cast"></div>
 <div id="side"><button data-open="dost" id="b-dost"></button><button data-open="dolab" id="b-dolab"></button><button data-open="otaq" id="b-otaq"></button><button data-open="oyun" id="b-oyun"></button><button data-open="luget" id="b-luget"></button></div>
@@ -110,6 +107,7 @@ svg{display:block}[hidden]{display:none!important}
 @media(max-height:560px){#cast{grid-auto-flow:column}#strip .food svg{width:38px;height:38px}#rooms svg{display:none}#rooms button{min-height:44px}}
 </style>
 <div id="sheet" hidden><div id="box" role="dialog" aria-modal="true" aria-labelledby="ttl"><header><h2 id="ttl"></h2><button class="round" id="shut" aria-label="Bağla"></button></header><div id="body"></div></div></div>
+<link rel="stylesheet" href="move.css">
 <style>:root{--st:env(safe-area-inset-top,0px)}#top{top:calc(10px + var(--st))!important}#cast,#side,#say{top:calc(66px + var(--st))!important}.credit a{color:var(--red);font-weight:700}</style>
-<script src="capacitor.js"></script><script src="native.js"></script><script src="art.js"></script><script src="art2.js"></script><script src="art3.js"></script><script src="words.js"></script><script src="words2.js"></script><script src="voice.js"></script><script src="dialects.js"></script><script src="games.js"></script><script src="game.js"></script>
+<script src="capacitor.js"></script><script src="native.js"></script><script src="art.js"></script><script src="art2.js"></script><script src="art3.js"></script><script src="words.js"></script><script src="words2.js"></script><script src="voice.js"></script><script src="dialects.js"></script><script src="skills.js"></script><script src="talk.js"></script><script src="games.js"></script><script src="game.js"></script>
 </body></html>
