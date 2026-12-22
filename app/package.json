@@ -1,0 +1,1 @@
+{"name":"ay-tofiq","version":"1.0.0","private":true,"dependencies":{"@capacitor/android":"9.2.0","@capacitor/core":"9.2.0","@capacitor/ios":"9.2.0","@capacitor/preferences":"9.0.3"},"devDependencies":{"@capacitor/cli":"9.2.0","@capacitor/assets":"4.0.0"}}

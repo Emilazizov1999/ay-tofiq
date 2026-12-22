@@ -1,0 +1,8 @@
+#!/bin/sh
+# Copies the game into the app project. Run from the app folder.
+set -e
+rm -rf www && mkdir -p www assets
+for f in index.html privacy.html capacitor.js native.js art.js art2.js art3.js words.js words2.js voice.js dialects.js games.js game.js manifest.webmanifest fonts icons voice; do cp -r "../$f" www/; done
+cp ../icons/icon-1024.png assets/icon-only.png
+cp ../icons/icon-1024.png assets/icon-foreground.png
+cp ../icons/icon-1024.png assets/icon-background.png
