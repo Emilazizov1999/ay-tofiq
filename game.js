@@ -36,13 +36,13 @@ const audio=()=>{if(S.sound===2)return null;try{if(ac&&ac.state==='closed')ac=nu
 const checkAudio=()=>{const a=ac;if(!a)return;const t=a.currentTime;setTimeout(()=>{if(a===ac&&!document.hidden&&(a.state!=='running'||a.currentTime===t))acBad=true},400)};
 let greet=null;
 const unlock=()=>{if(S.sound===2)return;if(acBad){acBad=false;VoiceBox.stop();try{ac?.close().catch(()=>{})}catch{}ac=null}const a=audio();if(!a)return;try{const s=a.createBufferSource();s.buffer=a.createBuffer(1,1,22050);s.connect(a.destination);s.start(0)}catch{}checkAudio();
- if(greet){const g=greet;greet=null;setTimeout(()=>{if(g.id===sayId&&g.who===S.who&&!asleep&&S.sound===0)speak(g.text)},250)}};
+ if(greet&&!(typeof INTRO!=='undefined'&&INTRO)){const g=greet;greet=null;setTimeout(()=>{if(g.id===sayId&&g.who===S.who&&!asleep&&S.sound===0)speak(g.text)},250)}};
 for(const e of['pointerup','touchend','click','keydown'])addEventListener(e,unlock,{capture:true,passive:true});
 document.addEventListener('visibilitychange',()=>{if(document.hidden){VoiceBox.stop();return}if(ac){audio();checkAudio()}VoiceBox.wake().then(warm)});
 /* load the voices as soon as the game opens, not at the first tap */
 const warm=async()=>{if(S.sound!==0)return;const w=S.who;if(await getVoice(w)&&!navigator.connection?.saveData)VoiceBox.prepare(VOICE[w].m==='kisi'?'fatma':'tofiq')};
 function tone(f,at=0,d=.12,type='sine',v=.12,to=f){const a=audio();if(!a)return;const o=a.createOscillator(),g=a.createGain(),t=a.currentTime+at;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,t+d);g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(v,t+.012);g.gain.exponentialRampToValueAtTime(.0008,t+d);o.connect(g).connect(a.destination);o.start(t);o.stop(t+d+.02)}
-const FX={coin:()=>{tone(880,0,.08,'square',.05);tone(1320,.08,.16,'square',.05)},eat:()=>[0,.16,.32].forEach(t=>tone(190,t,.09,'sawtooth',.07,90)),pop:()=>tone(520,0,.09,'sine',.12,900),bad:()=>tone(200,0,.25,'sawtooth',.06,90),water:()=>tone(900,0,.12,'sine',.03,400),up:()=>[523,659,784,1046].forEach((f,i)=>tone(f,i*.1,.2,'triangle',.12))};
+const FX={growl:()=>[[70,0,.3,52],[88,.26,.22,60],[62,.5,.42,44]].forEach(([f,t,d,to])=>tone(f,t,d,'sawtooth',.07,to)),coin:()=>{tone(880,0,.08,'square',.05);tone(1320,.08,.16,'square',.05)},eat:()=>[0,.16,.32].forEach(t=>tone(190,t,.09,'sawtooth',.07,90)),pop:()=>tone(520,0,.09,'sine',.12,900),bad:()=>tone(200,0,.25,'sawtooth',.06,90),water:()=>tone(900,0,.12,'sine',.03,400),up:()=>[523,659,784,1046].forEach((f,i)=>tone(f,i*.1,.2,'triangle',.12))};
 /* One fixed mumble per character: same pitch, same tune, every time */
 const TUNE=[1,1.12,1,1.25,1.12,1];
 function babble(sec){const p=CAST[S.who].pitch;for(let k=0,t=0;t<sec;k++,t+=.15)if(k%5!==4)tone(p*TUNE[k%6],t,.11,'triangle',.09,p*TUNE[k%6]*.92)}
@@ -61,17 +61,21 @@ function setMood(m,ms=2600){clearTimeout(moodT);mood=m;cls();moodT=setTimeout(()
 /* one big movement per action; kept apart from the mood so talking never cuts it off */
 let actT;function act(name,ms=1600){const p=$('#pet');clearTimeout(actT);delete p.dataset.act;void p.offsetWidth;p.dataset.act=name;actT=setTimeout(()=>delete p.dataset.act,ms)}
 const STYLE={tofiq:'yalli',alim:'yavas',fatma:'suzme',cefer:'yalli',agabala:'lezgi',leyla:'suzme',sona:'yavas',qurban:'lezgi',elcin:'lezgi',peri:'suzme'};
-function cls(){$('#pet').dataset.style=STYLE[S.who];$('#pet').className=[asleep?'sleep':mood,dancing>Date.now()?'dance':''].join(' ').trim()}
+/* tired, hungry, dirty or bored: this stays on the face, in the body and in the voice until you help */
+const need=()=>{if(asleep)return'';const p=me();if(p.energy<30)return'yorgun';if(p.food<30)return'ac';if(p.clean<30)return'cirkli';if(p.fun<30)return'dar';return''};
+let shownNeed='',yawn=0,nextNeed=0;
+function cls(){shownNeed=need();$('#pet').dataset.style=STYLE[S.who];$('#pet').className=[asleep?'sleep':mood,shownNeed,dancing>Date.now()?'dance':''].join(' ').trim()}
 let sayId=0,ttsOff=false;
 const hush=()=>{VoiceBox.stop();tts?.stop?.().catch(()=>{})};
 /* each character's own voice, made on this device; the first use downloads it once */
 const SIZE={kisi:10589285,qadin:10465229};
 VoiceBox.onprogress=(m,n)=>{if(m!==VOICE[S.who].m)return;const b=$('#load');b.hidden=false;b.textContent=`Səs yüklənir ${Math.min(99,Math.round(n/SIZE[m]*100))}%`};
 async function getVoice(who){const ok=await VoiceBox.prepare(who);$('#load').hidden=true;return ok}
-async function voiceFor(who,text,id,sec){if(!audio())return;const fresh=()=>id===sayId&&who===S.who&&S.sound===0&&!asleep;
- try{if(!await getVoice(who)||!fresh())return;talkEnd=0;const m=mood;await VoiceBox.speak(who,text.slice(0,1500),audio,()=>{if(id===sayId){talkEnd=Date.now()+90000;if(m)setMood(m,sec*1000+700)}})}catch{}if(id===sayId)talkEnd=0}
+async function voiceFor(who,text,id,sec){if(typeof INTRO!=='undefined'&&INTRO)return;if(!audio())return;const fresh=()=>id===sayId&&who===S.who&&S.sound===0&&!asleep;
+ try{if(!await getVoice(who)||!fresh())return;talkEnd=0;const m=mood,nd=need(),vm=(!m||m==='kedar'||m==='sevinc')&&nd?({yorgun:'yorgun',ac:'ac'}[nd]||'kedar'):m;await VoiceBox.speak(who,text.slice(0,1500),audio,()=>{if(id===sayId){talkEnd=Date.now()+90000;if(m)setMood(m,sec*1000+700)}},vm)}catch{}if(id===sayId)talkEnd=0}
 function speak(text,m='sevinc',voice=true){
  const id=++sayId,el=$('#say');clearInterval(typing);el.textContent=text;const sec=clamp(text.length*.062,.9,40);el.classList.toggle('long',text.length>150);el.scrollTop=0;
+ if(m==='sevinc'&&need())m='';
  if(!asleep)setMood(m,sec*1000+700);talkEnd=Date.now()+sec*1000;
  hush();if(!voice||asleep||S.sound===2)return;
  if(S.sound===1){babble(sec);return}
@@ -134,7 +138,7 @@ function drawPet(){$('#pet').innerHTML=petSVG(S.who,me());cls();bars();$('#msg')
 function drawRoom(){$('#bg').innerHTML=`<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">${roomSVG(S.room,S.decor[S.room],night())}</svg>`;for(const r in NEED)$('#r-'+r).setAttribute('aria-pressed',r===S.room);strip()}
 function drawCast(){$('#cast').innerHTML=ORDER.map(k=>`<button data-k="${k}" class="${S.pets[k].sleep?'zz':''}" aria-pressed="${k===S.who}" aria-label="${CAST[k].name}, ${CAST[k].who}${S.pets[k].sleep?', yatır':''}">${petSVG(k,S.pets[k],'c'+k).replace('viewBox="0 0 400 560"','viewBox="20 12 360 300"').replace('class="petsvg"','')}</button>`).join('')}
 $('#cast').onclick=e=>{const b=e.target.closest('button');if(b)meet(b.dataset.k)};
-function meet(k){if(k===S.who)return;endTrain();quiz=null;asks=false;hush();const was=asleep;S.who=k;asleep=!!me().sleep;if(asleep&&S.room!=='yataq'){S.last=S.room;S.room='yataq';drawRoom()}else if(was&&!asleep){S.room=S.last||'heyet';drawRoom()}clearFoam();drawPet();bed();drawCast();strip();hud();FX.pop();$(`#cast [data-k=${k}]`)?.scrollIntoView({block:'nearest'});if(asleep){line('sleep','');return}speak(pick(sayOf(k,'hello')));act('wave',1900)}
+function meet(k){if(k===S.who)return;endTrain();quiz=null;asks=false;hush();const was=asleep;S.who=k;asleep=!!me().sleep;if(asleep&&S.room!=='yataq'){S.last=S.room;S.room='yataq';drawRoom()}else if(was&&!asleep){S.room=S.last||'heyet';drawRoom()}clearFoam();drawPet();bed();drawCast();strip();hud();FX.pop();$(`#cast [data-k=${k}]`)?.scrollIntoView({block:'nearest'});if(asleep){line('sleep','');return}const nd={yorgun:'tired',ac:'hungry',cirkli:'dirty',dar:'bored'}[need()];if(nd){line(nd,'');return}speak(pick(sayOf(k,'hello')));act('wave',1900)}
 function friends(){$('#body').innerHTML=`<div class="friends">${ORDER.map(k=>`<button data-k="${k}" aria-pressed="${k===S.who}">${petSVG(k,S.pets[k],'d'+k).replace('viewBox="0 0 400 560"','viewBox="10 10 380 310"').replace('class="petsvg"','').replace('class="dirt"','display="none"')}<b>${CAST[k].name}</b><i>${CAST[k].who}</i><span>${SKILL[k].d}</span><small>${SKILL[k].p}</small></button>`).join('')}</div><p class="credit">Səslər: Piper və ISSAI KazakhTTS (CC BY 4.0) əsasında, hər personaj üçün dəyişdirilib. <a href="privacy.html">Məxfilik</a></p>`;$('#body').onclick=e=>{const b=e.target.closest('[data-k]');if(b){shut();meet(b.dataset.k)}}}
 /* ── Abilities ── */
 let quiz=null,asks=false,train=null;
@@ -199,7 +203,7 @@ function shower(){act('shake',1900);const w=$('#stage').clientWidth;for(let i=0;
  const n=foam.length;setTimeout(()=>{foam.forEach(f=>{f.style.opacity=0;f.style.transform='translateY(60px)'});setTimeout(clearFoam,500);if(n>10){add('clean',30);xp(5);tally('wash');line('clean','sevinc')}else speak('Əvvəl köpük, sonra su! Hamamın qanunu budur.','heyret')},1200)}
 /* ── Touch ── */
 let pokes=[],stroke=0,down=null,lastTouch=Date.now();
-function touch(k){if(asleep){line('sleep','');return}lastTouch=Date.now();const m={pet:'sevinc',belly:'gulus',foot:'heyret',nose:'heyret',poke:'kedar'}[k];const p=$('#pet');p.classList.remove('jolt');line(k,m);act({pet:'cuddle',belly:'tickle',foot:'jump',nose:'back',poke:'shake'}[k],{pet:2200,belly:2600,foot:1240,nose:700,poke:900}[k]);FX.pop();add('fun',k==='poke'?-2:3);xp(1)}
+function touch(k){if(asleep){line('sleep','');return}lastTouch=Date.now();const m={pet:'sevinc',belly:'gulus',foot:'heyret',nose:'heyret',poke:'kedar'}[k];const p=$('#pet');p.classList.remove('jolt');const nd=need();if((k==='pet'||k==='poke')&&nd&&Math.random()<.5)line({yorgun:'tired',ac:'hungry',cirkli:'dirty',dar:'bored'}[nd],'');else line(k,m);act({pet:'cuddle',belly:'tickle',foot:'jump',nose:'back',poke:'shake'}[k],{pet:2200,belly:2600,foot:1240,nose:700,poke:900}[k]);FX.pop();add('fun',k==='poke'?-2:3);xp(1)}
 $('#pet').addEventListener('pointerdown',e=>{audio();if(train){train.n++;FX.pop();float(train.n,45+Math.random()*10,40);act('jack',400);return}down=e;stroke=0;try{$('#pet').setPointerCapture(e.pointerId)}catch{}if(S.room==='hamam'&&tool==='kise')scrub(e)});
 $('#pet').addEventListener('pointermove',e=>{if(!down)return;stroke+=Math.abs(e.movementX||0)+Math.abs(e.movementY||0);if(S.room==='hamam'&&tool==='kise')scrub(e)});
 $('#pet').addEventListener('pointerup',e=>{if(!down)return;down=null;if(S.room==='hamam'&&tool==='kise')return;const r=$('#pet').getBoundingClientRect(),x=(e.clientX-r.left)/r.width*400,y=(e.clientY-r.top)/r.height*560;
@@ -297,21 +301,24 @@ function look(e){const r=$('#pet').getBoundingClientRect(),dx=e.clientX-(r.left+
 $('#stage').addEventListener('pointermove',look);
 let m=0;
 (function face(n){const p=$('#pet');if(n>next){gx=(Math.random()-.5)*12;gy=(Math.random()-.5)*6;next=n+1500+Math.random()*2500}if(n>blink+130)blink=n+1800+Math.random()*3200;
- const now=Date.now(),talk=now<talkEnd&&!asleep,want=now<chew?.5+.5*Math.sin(n/50):talk?.25+.75*Math.abs(Math.sin(n/83)*Math.sin(n/211+1)):asleep?.22+.1*Math.sin(n/700):mood==='gulus'?.8:mood==='heyret'?.7:0;m+=(want-m)*.4;
+ const now=Date.now(),talk=now<talkEnd&&!asleep,want=now<chew?.5+.5*Math.sin(n/50):talk?.25+.75*Math.abs(Math.sin(n/83)*Math.sin(n/211+1)):asleep?.22+.1*Math.sin(n/700):n<yawn?Math.sin(Math.PI*(1-(yawn-n)/1900))**.7:mood==='gulus'?.8:mood==='heyret'?.7:0;m+=(want-m)*.4;
  if(!!p.dataset.talk!==talk)talk?p.dataset.talk=1:delete p.dataset.talk;
  const o=p.querySelector('.open');if(o){o.style.transform=`scale(${.72+m*.3},${m.toFixed(3)})`;o.style.opacity=m>.06?1:0;p.querySelector('.smile').style.opacity=m>.06?0:1;
-  const lid=asleep?1:n>blink?1:mood==='gulus'?.5:mood==='utan'||mood==='kedar'?.38:me().energy<25?.45:mood==='heyret'?0:.1,h=CAST[S.who].eye[3]*2;p.querySelectorAll('.lid').forEach(l=>l.style.transform=`translateY(${lid*h}px)`);p.querySelectorAll('.pupil').forEach(l=>l.style.transform=`translate(${gx}px,${gy}px)`)}
+  const lid=asleep?1:n>blink||n<yawn?1:shownNeed==='yorgun'&&mood!=='heyret'?.56+.08*Math.sin(n/900):mood==='gulus'?.5:mood==='utan'||mood==='kedar'?.38:shownNeed?.2:mood==='heyret'?0:.1,h=CAST[S.who].eye[3]*2;p.querySelectorAll('.lid').forEach(l=>l.style.transform=`translateY(${lid*h}px)`);p.querySelectorAll('.pupil').forEach(l=>l.style.transform=`translate(${gx}px,${gy}px)`)}
  requestAnimationFrame(face)})(0);
 /* ── Clock ── */
 let nextWind=Date.now()+70000,wasNight=night();
 setInterval(()=>{decay(1);if(asleep){add('energy',1.5);if(Math.random()<.35)float('Z',22+Math.random()*10,52)}else bars();
  if(Math.round(Date.now()/1000)%5===0){save();badge()}if(night()!==wasNight){wasNight=night();drawRoom()}
+ if(need()!==shownNeed)cls();
+ if(shownNeed&&!asleep&&!mood&&Date.now()>nextNeed&&Date.now()>talkEnd&&dancing<Date.now()&&!document.hidden&&!$('#pet').dataset.act){nextNeed=Date.now()+7000+Math.random()*4000;if(shownNeed==='yorgun'){yawn=performance.now()+1900;act('yawn',1900)}else if(shownNeed==='ac'){act('rub',2400);if(!(typeof INTRO!=='undefined'&&INTRO)&&navigator.userActivation?.hasBeenActive)FX.growl()}else if(shownNeed==='cirkli')act('itch',1800);else act('sigh',1900)}
  const n=Date.now(),quiet=n>talkEnd&&!busy&&!quiz&&!asks&&!train&&!$('#say').matches('.long')&&!asleep&&$('#sheet').hidden&&!$('#msg').value&&!document.hidden;
  if(quiet&&S.room==='heyet'&&n>nextWind&&!calm){nextWind=n+80000+Math.random()*60000;lastTouch=n;return wind()}
- if(quiet&&n-lastTouch>28000){lastTouch=n;const p=me();const k=p.food<30?'hungry':p.clean<30?'dirty':p.energy<25?'tired':p.fun<30?'bored':'idle';line(k,k==='idle'?'sevinc':'kedar',!!navigator.userActivation?.hasBeenActive)}
+ if(quiet&&n-lastTouch>28000){lastTouch=n;const p=me();const k=p.food<30?'hungry':p.clean<30?'dirty':p.energy<30?'tired':p.fun<30?'bored':'idle';line(k,k==='idle'?'sevinc':'kedar',!!navigator.userActivation?.hasBeenActive)}
 },1000);
 $('#coinb').onclick=()=>open('manat');badge();$('#send').innerHTML=ICON.send;$('#mic').innerHTML=ICON.mic;micShow();
-drawPet();drawCast();drawRoom();hud();soundIcon();if(asleep){S.room='yataq';drawRoom();bed();line('sleep','')}else{const t=pick(sayOf(S.who,returning?'back':'hello'));speak(t,'sevinc',false);greet={text:t,id:sayId,who:S.who}}
+drawPet();drawCast();drawRoom();hud();soundIcon();if(asleep){S.room='yataq';drawRoom();bed();line('sleep','')}else{const nd={yorgun:'tired',ac:'hungry',cirkli:'dirty',dar:'bored'}[need()],t=pick(sayOf(S.who,nd||(returning?'back':'hello')));speak(t,'sevinc',false);greet={text:t,id:sayId,who:S.who}}
+if(typeof openIntro==='function')openIntro({S,FX,SIZE,speak,line,act,takeGreet:()=>{const g=greet;greet=null;return g},isAsleep:()=>asleep});
 warm();
 addEventListener('pagehide',save);
 }

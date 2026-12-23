@@ -112,7 +112,7 @@ const qurbanSays=t=>{const n=norm(t);if(!/bayati|seir|saz|mahni|oxu|qos/.test(n)
 const fresh1=a=>pick(a);
 RIDDLES.push(['Qışda gəlir, ağ yorğan sərir, yazda yığışdırıb gedir.',['Qar','Külək','Yarpaq'],0],['Dörd ayağı var, yeriyə bilmir.',['Pişik','Stol','Qatar'],1],['Bağlayanda susur, açanda min söz deyir.',['Qapı','Çətir','Kitab'],2],['Özü ağ, izi qara. Yox, tərsi: özü qara, izi ağ!',['Təbaşir taxtası','Kömür','Süd'],0],['Səhər gəlir, axşam gedir, heç vaxt gecikmir.',['Avtobus','Günəş','Müəllim'],1],['Evini kürəyində gəzdirir, kirayə vermir.',['Turist','Siçan','Tısbağa'],2]);
 RIDDLES[RIDDLES.findIndex(r=>/Təbaşir/.test(r[1][0]))]=['Yağışda açılır, evdə yatır.',['Çətir','Kitab','Gül'],0];
-TALK[3][2].tofiq.push('Balıq tutmağa getdim, axşama qədər oturdum. Balıq çıxdı dedi: qədeş, sən getmirsən, heç olmasa çay süz!','Dostum dedi, pulun yoxdu? Dedim, var, amma mənimlə danışmır!','Navigatora dedim, məni evə apar. Dedi: əvvəl tıxacdan çıx, sora danışaq!','Külək kepkamı apardı. Zəng elədim, dedi: mən artıq Türkmənbaşıdayam, gözləmə!','Qonşu soruşdu: suitilər nə yeyir? Dedim: nə versən. Dedi: bəs nə içir? Dedim: sən ver, görək!');
+TALK[3][2].tofiq.push('Balıq tutmağa getdim, axşama qədər oturdum. Balıq çıxdı dedi: qədeş, sən getmirsən, heç olmasa çay süz!','Dostum dedi, pulun yoxdu? Dedim, var, amma mənimlə danışmır!','Navigatora dedim, məni evə apar. Dedi: əvvəl tıxacdan çıx, sora danışaq!','Külək kepkamı apardı. Zəng elədim, dedi: mən artıq Həştərxandayam, gözləmə!','Qonşu soruşdu: suitilər nə yeyir? Dedim: nə versən. Dedi: bəs nə içir? Dedim: sən ver, görək!');
 
 /* ── one door for all of them ── */
 const HARM=/ozumu oldur|olmek isteyirem|yasamaq istemirem|intihar|ozume xeter|meni (vurur|doyur|doyurler|vururlar)|ozunu oldur/;

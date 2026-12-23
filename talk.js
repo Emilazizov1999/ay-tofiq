@@ -1,6 +1,6 @@
 // Ay Tofiq! — variety and real answers: nobody repeats a line until every other line was used, and every question is taken seriously.
 /* {v} = how this character addresses you, {n} = dish, {w} = a word you used */
-const VOC={tofiq:['qədeş','ədə','əziz-girami'],fatma:['ay zalım balası','ay can','əzizim'],agabala:['qərdəş','adə','pəhləvan'],sona:['ay bala','ay balam','qadan alım'],alim:['a bala','cavanoğlu'],cefer:['bajoğlu','a bala','qonağım'],qurban:['ayə','ay ağa','ay dost'],leyla:['dostum','canım-gözüm','umnitsa'],elcin:['qaqaş','dostum','e'],peri:['igid','a gülüm','qonşu']};
+const VOC={tofiq:['qədeş','ədə','qağa','əziz-girami'],fatma:['ay zalım balası','ay can','əzizim'],agabala:['qərdəş','adə','pəhləvan'],sona:['ay bala','ay balam','qadan alım'],alim:['a bala','cavanoğlu'],cefer:['bajoğlu','a bala','qonağım'],qurban:['ayə','ay ağa','ay dost'],leyla:['dostum','canım-gözüm','umnitsa'],elcin:['qaqaş','dostum','e'],peri:['igid','a gülüm','qonşu']};
 const fill=(t,who,x={})=>{const s=t.replace(/\{v\}/g,()=>VOC[who][Math.floor(Math.random()*VOC[who].length)]).replace(/\{n\}/g,x.n||'').replace(/\{w\}/g,x.w||'');const S1=s[0].toLocaleUpperCase('az')+s.slice(1);TPL.set(S1,t);if(TPL.size>3000)TPL.clear();return S1};
 const say1=(list,who,x)=>fill(pick(list),who,x);
 /* reactions everyone can use, on top of each character's own */
@@ -13,9 +13,9 @@ poke:['{v}, sakit ol, başım fırlandı!','Ay-ay! Dümsük yox, söhbət istəy
 dance:['Musiqi gəlsin, {v}! Meydan mənimdi!','Ayaqlarım özü gedir, saxlaya bilmirəm!','Bax bu hərəkəti özüm fikirləşmişəm, {v}!','Sən də qalx, {v}, tək rəqs olmaz!','Çal, çal, ürəyim çırtıq vurur!'],
 full:['Bir tikə də yesəm, yuvarlanacam, {v}!','Doydum, {v}, əllərinə sağlıq. Bir azdan!','Qarnım “yer yoxdu” yazıb qapıya!','Süfrə gözəldi, amma mədəm istirahətdədi.'],
 poor:['Cibimiz boşdu, {v}. Bir oyun oynayaq, dolsun!','Manat azdı, {v}. Gündəlik tapşırıqlara bax!','Bu qədər manatla ancaq iyini alarıq, {v}!'],
-hungry:['{v}, qarnım danışmağa başladı: “yemək” deyir!','Acmışam, {v}. Mətbəxdə nə iyi gəlir elə?','Bir şey yesək? Hətta quru çörək də olar!','Yuxuda qazan gördüm, {v}, demək acam!'],
+hungry:['Eşitdin? O, göy gurultusu deyildi, {v}, mənim qarnım idi!','Əhvalım yoxdu, {v}, ac adamın nə əhvalı? Bir tikə ver...','{v}, qarnım danışmağa başladı: “yemək” deyir!','Acmışam, {v}. Mətbəxdə nə iyi gəlir elə?','Bir şey yesək? Hətta quru çörək də olar!','Yuxuda qazan gördüm, {v}, demək acam!'],
 dirty:['{v}, üstümdə xəritə çəkmək olar, çimizdir məni!','Milçəklər də məndən qaçır, {v}. Hamama!','Sabun hanı, {v}? Özümü tanımıram!'],
-tired:['Gözlərim qapanır, {v}. Yatağa aparsana...','Əsnəyirəm, {v}... Aaah... Bax, sən də əsnədin!','Batareyam bitir, {v}, bir az yatım.'],
+tired:['Ayaq üstə yuxulayıram, {v}... İşığı söndür, nə olar.','Gücüm qalmayıb, {v}. Bir saat yatım, sonra nə desən.','Səsin uzaqdan gəlir, {v}... Yuxu məni aparır...','Gözlərim qapanır, {v}. Yatağa aparsana...','Əsnəyirəm, {v}... Aaah... Bax, sən də əsnədin!','Batareyam bitir, {v}, bir az yatım.'],
 bored:['{v}, bir oyun, bir söz, bir mahnı – nə olsa!','Divarı saydım, {v}: dörd dənədi. Gəl söhbət edək!','Darıxmaqdan başımda ot bitəcək, {v}!'],
 idle:['Nə fikirləşirsən, {v}? Mənə də de!','Bu gün nə öyrəndin, {v}? Danış, maraqlıdı.','{v}, pəncərədən bax: buludlar nəyə oxşayır?','Susmaq da söhbətdi, {v}, amma danışmaq yaxşıdı.','Bir sual ver, {v}, görək bilirəm, ya yox!','Dostlar düyməsinə bax, {v}, orda nə qədər adam var!','Elə baxma, {v}, üzümdə nəsə var?'],
 bath:['Su istidi, kef mənimdi, {v}!','Kürəyimi də, {v}, ora əlim çatmır!','Köpükdən papaq da olar, {v}, bax!','La-la-la... Hamamda səsim gözəl çıxır!'],
