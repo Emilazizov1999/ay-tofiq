@@ -1,7 +1,7 @@
 # Store listing: Ay Tofiq! (version 1.0)
 
 **Name:** Ay Tofiq!
-**Subtitle (max 30):** Danışan Azərbaycan dostları
+**Subtitle (max 30):** Danışan azərbaycanlı dostlar
 **Category:** Games → Family / Casual
 **Price:** Free, no purchases, no ads
 **Privacy policy:** https://emilazizov1999.github.io/ay-tofiq/privacy.html

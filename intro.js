@@ -1,8 +1,10 @@
 // The opening screen: everyone says hello while the game and the voices get ready.
 let INTRO=true;
 function startIntro({S,FX,SIZE,speak,line,act,takeGreet,isAsleep}){const box=document.getElementById('intro'),$i=s=>box.querySelector(s);
- /* who stands where: left %, bottom %, height % of the crowd, order */
- const PLACE=[['cefer',18,43,58,1],['leyla',39,53,54,1],['qurban',62,52,54,1],['agabala',82,42,57,1],['sona',11,21,45,2],['alim',31,27,52,2],['peri',73,27,51,2],['fatma',89,19,49,2],['elcin',19,-2,41,3],['tofiq',52,-4,72,4]];
+ /* who stands where, back row first: centre x, bottom, height, order. Each head stays clear of the row in front.
+    The group keeps its own shape on every screen and is only made bigger or smaller, so nobody slides in front of a face. */
+ const TALL=[400,430,[['cefer',62,232,180,1],['leyla',148,226,190,1],['qurban',236,226,190,1],['agabala',330,232,180,1],['sona',46,128,172,2],['alim',146,136,172,2],['fatma',254,136,172,2],['peri',354,128,172,2],['elcin',70,18,166,3],['tofiq',200,0,214,4]]];
+ const WIDE=[760,330,[['cefer',150,130,190,1],['leyla',268,130,196,1],['qurban',492,130,196,1],['agabala',620,130,190,1],['sona',60,12,180,2],['alim',184,8,184,2],['tofiq',380,0,262,4],['fatma',566,8,184,2],['peri',698,12,180,2],['elcin',290,-4,150,5]]];
  const rays=Array.from({length:16},(_,i)=>`<path d="M0 0L${(1400*Math.cos((i*22.5-4.6)*Math.PI/180)).toFixed(0)} ${(1400*Math.sin((i*22.5-4.6)*Math.PI/180)).toFixed(0)}L${(1400*Math.cos((i*22.5+4.6)*Math.PI/180)).toFixed(0)} ${(1400*Math.sin((i*22.5+4.6)*Math.PI/180)).toFixed(0)}Z"/>`).join('');
  const win=(x,y,n,m,dx,dy)=>Array.from({length:n*m},(_,i)=>(i*7)%5<3?`<rect x="${x+(i%n)*dx}" y="${y+Math.floor(i/n)*dy}" width="5" height="8"/>`:'').join('');
  $i('.sky').innerHTML=`<svg viewBox="0 0 800 1200" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><defs><linearGradient id="isk" x2="0" y2="1"><stop stop-color="#5a1236"/><stop offset=".34" stop-color="#b8283a"/><stop offset=".62" stop-color="#f08a3c"/><stop offset=".8" stop-color="#ffd27a"/></linearGradient><radialGradient id="isun"><stop stop-color="#fff3c4"/><stop offset=".55" stop-color="#ffd968"/><stop offset="1" stop-color="#ffd968" stop-opacity="0"/></radialGradient></defs>
@@ -14,7 +16,11 @@ function startIntro({S,FX,SIZE,speak,line,act,takeGreet,isAsleep}){const box=doc
  const T=(t,x,y,s,r)=>['<g fill="none" stroke="#4d0c20" stroke-width="34">','<g fill="none" stroke="#fff" stroke-width="20">','<g fill="url(#igd)">'].map((g,i)=>`${g}<text x="${x}" y="${y+(i===0?7:0)}" font-size="${s}" text-anchor="middle" transform="rotate(${r} ${x} ${y})">${t}</text></g>`);
  const a=T('Ay',150,112,118,-9),b=T('Tofiq!',330,232,184,-3);
  $i('.logo').innerHTML=`<svg viewBox="0 0 660 290" role="img" aria-label="Ay Tofiq!"><defs><linearGradient id="igd" x2="0" y2="1"><stop offset=".1" stop-color="#ffe98f"/><stop offset=".55" stop-color="#f7c548"/><stop offset="1" stop-color="#ef8f1f"/></linearGradient></defs><g font-family="'Baloo 2',sans-serif" font-weight="800" stroke-linejoin="round">${a[0]}${b[0]}${a[1]}${b[1]}${a[2]}${b[2]}</g></svg>`;
- $i('.crowd').innerHTML=PLACE.map(([k,x,y,h,z],i)=>`<button tabindex="-1" aria-hidden="true" data-k="${k}" class="p ${k==='tofiq'?'sevinc':''}" style="left:${x}%;bottom:${y}%;height:${h}%;z-index:${z};--d:${.12+(9-i)*.07}s"><i>${petSVG(k,{...S.pets[k],hand:'yox'},'in'+k)}</i></button>`).join('');
+ $i('.crowd').innerHTML=TALL[2].map(([k,,,,z],i)=>`<button tabindex="-1" aria-hidden="true" data-k="${k}" class="p ${k==='tofiq'?'sevinc':''}" style="z-index:${z};--d:${.12+(9-i)*.07}s"><i>${petSVG(k,{...S.pets[k],hand:'yox'},'in'+k)}</i></button>`).join('');
+ const fit=()=>{if(!box.isConnected)return removeEventListener('resize',fit);const c=$i('.crowd'),W=innerWidth,H=innerHeight,side=H<=560&&W>=600,hd=$i('.head'),ft=$i('.foot'),top=side?8:hd.offsetTop+hd.offsetHeight+4,bot=side?8:H-ft.offsetTop-($i('.bar')?$i('.bar').offsetHeight+10:0)+6,aw=side?W*.56:W-12,ah=H-top-bot,
+   [cw,ch,L]=aw/ah>1.25?WIDE:TALL,k=Math.min(aw/cw,ah/ch,1.75);c.style.cssText=`width:${cw*k}px;height:${ch*k}px;bottom:${bot+Math.max(0,(ah-ch*k)*.35)}px`+(side?`;right:${Math.max(8,(aw-cw*k)/2)}px`:'');
+   for(const[n,x,y,h,z]of L){const p=c.querySelector(`[data-k=${n}]`).style;p.left=x*k+'px';p.bottom=y*k+'px';p.height=h*k+'px';p.zIndex=z}};
+ fit();addEventListener('resize',fit);document.fonts?.ready.then(fit);
  $i('.crowd').addEventListener('click',e=>{const p=e.target.closest('.p');if(!p)return;p.classList.remove('hop');void p.offsetWidth;p.classList.add('hop');FX.pop()});
  for(const s of['#stage','#dock'])document.querySelector(s)?.setAttribute('inert','');
  /* the bar follows the real voice download, but nobody has to wait for it */

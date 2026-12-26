@@ -1,6 +1,6 @@
 # Ay Tofiq!
 
-Danışan Azərbaycan dostları: Tofiq və doqquz dostu, on ləhcə, mini-oyunlar.
+Danışan azərbaycanlı dostlar: Tofiq və doqquz dostu, on ləhcə, mini-oyunlar.
 
 - **Oyna / Play:** https://emilazizov1999.github.io/ay-tofiq/
 - **Android test APK:** Releases → `android-test`
