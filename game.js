@@ -46,7 +46,6 @@ const FX={growl:()=>[[70,0,.3,52],[88,.26,.22,60],[62,.5,.42,44]].forEach(([f,t,
 /* One fixed mumble per character: same pitch, same tune, every time */
 const TUNE=[1,1.12,1,1.25,1.12,1];
 function babble(sec){const p=CAST[S.who].pitch;for(let k=0,t=0;t<sec;k++,t+=.15)if(k%5!==4)tone(p*TUNE[k%6],t,.11,'triangle',.09,p*TUNE[k%6]*.92)}
-function beat(){const N=[0,3,5,7,5,3,0,-2,0,3,0,-2,-4,-2,0,0];for(let b=0;b<32;b++){const t=b*.2;if(b%6===0)tone(95,t,.16,'sine',.3,55);if(b%6===3||b%6===4)tone(320,t,.05,'triangle',.12,200);if(b%2===0)tone(293.7*2**(N[(b/2)%16]/12),t,.22,'sawtooth',.045)}}
 
 /* ── Talking ── */
 let tts=null,sampler=null,ttsKnown=!window.claude?.use,canSearch=false,lang='';const hist={};
@@ -60,11 +59,10 @@ let trBtn;
 function setMood(m,ms=2600){clearTimeout(moodT);mood=m;cls();moodT=setTimeout(()=>{mood='';cls()},ms)}
 /* one big movement per action; kept apart from the mood so talking never cuts it off */
 let actT;function act(name,ms=1600){const p=$('#pet');clearTimeout(actT);delete p.dataset.act;void p.offsetWidth;p.dataset.act=name;actT=setTimeout(()=>delete p.dataset.act,ms)}
-const STYLE={tofiq:'yalli',alim:'yavas',fatma:'suzme',cefer:'yalli',agabala:'lezgi',leyla:'suzme',sona:'yavas',qurban:'lezgi',elcin:'lezgi',peri:'suzme'};
 /* tired, hungry, dirty or bored: this stays on the face, in the body and in the voice until you help */
 const need=()=>{if(asleep)return'';const p=me();if(p.energy<30)return'yorgun';if(p.food<30)return'ac';if(p.clean<30)return'cirkli';if(p.fun<30)return'dar';return''};
 let shownNeed='',yawn=0,nextNeed=0;
-function cls(){shownNeed=need();$('#pet').dataset.style=STYLE[S.who];$('#pet').className=[asleep?'sleep':mood,shownNeed,dancing>Date.now()?'dance':''].join(' ').trim()}
+function cls(){shownNeed=need();$('#pet').dataset.style=S.who;$('#pet').className=[asleep?'sleep':mood,shownNeed,dancing>Date.now()?'dance':''].join(' ').trim()}
 let sayId=0,ttsOff=false;
 const hush=()=>{VoiceBox.stop();tts?.stop?.().catch(()=>{})};
 /* each character's own voice, made on this device; the first use downloads it once */
@@ -125,7 +123,7 @@ async function chat(text){
 let dict=null;const micShow=()=>$('#mic').hidden=!Mic.can&&!dict;
 window.claude?.use?.('dictation').then(d=>{dict=d;micShow();if(d){d.onPartial(({text})=>$('#msg').value=text);let full='';d.onFinal(({text})=>{full+=text+' ';$('#msg').value=full.trim()});d.onState(({state})=>{$('#mic').classList.toggle('on',state==='listening');if(state==='idle'&&full.trim()){const t=full.trim();full='';$('#msg').value='';chat(t)}})}}).catch(()=>{});
 const micUI={state(s){$('#mic').classList.toggle('on',s==='on');$('#mic').classList.toggle('wait',s==='wait'||s==='think');$('#mic').setAttribute('aria-pressed',s==='on');if(s==='on'){$('#say').classList.remove('long');$('#say').textContent='Qulaq asıram, danış…'}if(s==='think')$('#say').textContent='Eşitdim, bir saniyə…';if(!s){session('playback');audio()}},
- partial(t){$('#msg').value=t},done(t){$('#msg').value='';$('#say').textContent=`“${t}”`;chat(t)},fail(c,why){$('#msg').value='';if(c==='keys')$('#msg').focus();speak((MICSAY[c]||MICSAY.none)+(why?` (kod: ${why}, v13)`:''),'utan',false)},
+ partial(t){$('#msg').value=t},done(t){$('#msg').value='';$('#say').textContent=`“${t}”`;chat(t)},fail(c,why){$('#msg').value='';if(c==='keys')$('#msg').focus();speak((MICSAY[c]||MICSAY.none)+(why?` (kod: ${why}, v14)`:''),'utan',false)},
  /* the phone's speech service needs the sound system to itself */
  audio(own){if(own===undefined||own==='auto'){session(own||'play-and-record');return}if(own){session('play-and-record');ac?.suspend?.().catch(()=>{})}else{session('playback');ac?.resume?.().catch(()=>{});checkAudio()}}};
 $('#mic').onclick=()=>{if(busy)return;if(asleep){line('sleep','');return}lastTouch=Date.now();
@@ -144,10 +142,10 @@ function bars(){for(const r in NEED){const v=me()[NEED[r][0]],b=$('#r-'+r);b.cla
 /* ── Drawing the scene ── */
 const night=()=>{const h=new Date().getHours();return h>=19||h<6};
 function drawPet(){$('#pet').innerHTML=petSVG(S.who,me());cls();bars();$('#msg').placeholder=`${CAST[S.who].name}: “Bir söz de…”`}
-function drawRoom(){$('#bg').innerHTML=`<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">${roomSVG(S.room,S.decor[S.room],night())}</svg>`;for(const r in NEED)$('#r-'+r).setAttribute('aria-pressed',r===S.room);strip()}
+function drawRoom(){yurdWho=S.who;$('#bg').innerHTML=`<svg viewBox="0 0 1600 900" preserveAspectRatio="xMidYMax slice">${roomSVG(S.room,S.decor[S.room],night())}</svg>`;for(const r in NEED)$('#r-'+r).setAttribute('aria-pressed',r===S.room);strip()}
 function drawCast(){$('#cast').innerHTML=ORDER.map(k=>`<button data-k="${k}" class="${S.pets[k].sleep?'zz':''}" aria-pressed="${k===S.who}" aria-label="${CAST[k].name}, ${CAST[k].who}${S.pets[k].sleep?', yatır':''}">${petSVG(k,S.pets[k],'c'+k).replace('viewBox="0 0 400 560"','viewBox="20 12 360 300"').replace('class="petsvg"','')}</button>`).join('')}
 $('#cast').onclick=e=>{const b=e.target.closest('button');if(b)meet(b.dataset.k)};
-function meet(k){if(k===S.who)return;endTrain();quiz=null;asks=false;hush();const was=asleep;S.who=k;asleep=!!me().sleep;if(asleep&&S.room!=='yataq'){S.last=S.room;S.room='yataq';drawRoom()}else if(was&&!asleep){S.room=S.last||'heyet';drawRoom()}clearFoam();drawPet();bed();drawCast();strip();hud();FX.pop();$(`#cast [data-k=${k}]`)?.scrollIntoView({block:'nearest'});if(asleep){line('sleep','');return}const nd={yorgun:'tired',ac:'hungry',cirkli:'dirty',dar:'bored'}[need()];if(nd){line(nd,'');return}speak(pick(sayOf(k,'hello')));act('wave',1900)}
+function meet(k){if(k===S.who)return;endTrain();quiz=null;asks=false;hush();const was=asleep;S.who=k;asleep=!!me().sleep;if(asleep&&S.room!=='yataq'){S.last=S.room;S.room='yataq';drawRoom()}else if(was&&!asleep){S.room=S.last||'heyet';drawRoom()}else if(S.room==='heyet'&&S.decor.heyet.wall==='yurd')drawRoom();clearFoam();drawPet();bed();drawCast();strip();hud();FX.pop();setTimeout(readyTune,1800);$(`#cast [data-k=${k}]`)?.scrollIntoView({block:'nearest'});if(asleep){line('sleep','');return}const nd={yorgun:'tired',ac:'hungry',cirkli:'dirty',dar:'bored'}[need()];if(nd){line(nd,'');return}speak(pick(sayOf(k,'hello')));act('wave',1900)}
 function friends(){$('#body').innerHTML=`<div class="friends">${ORDER.map(k=>`<button data-k="${k}" aria-pressed="${k===S.who}">${petSVG(k,S.pets[k],'d'+k).replace('viewBox="0 0 400 560"','viewBox="10 10 380 310"').replace('class="petsvg"','').replace('class="dirt"','display="none"')}<b>${CAST[k].name}</b><i>${CAST[k].who}</i><span>${SKILL[k].d}</span><small>${SKILL[k].p}</small></button>`).join('')}</div><p class="credit">Səslər: Piper və ISSAI KazakhTTS (CC BY 4.0) əsasında, hər personaj üçün dəyişdirilib. <a href="privacy.html">Məxfilik</a></p>`;$('#body').onclick=e=>{const b=e.target.closest('[data-k]');if(b){shut();meet(b.dataset.k)}}}
 /* ── Abilities ── */
 let quiz=null,asks=false,train=null;
@@ -174,7 +172,7 @@ function strip(){
  if(quiz){s.innerHTML=quiz[1].map((o,i)=>`<button data-o="${i}">${o}</button>`).join('')+'<button id="a-nq">Başqa tapmaca</button><button id="a-xq">Bağla</button>';return}
  if(asks){s.innerHTML='<button id="a-xq">Bağla</button>'+ASKS.map((q,i)=>`<button data-q="${i}">${q}</button>`).join('');return}
  if(r==='metbex')s.innerHTML=`<button class="sp" id="a-menu">Menyu<br>${FOODS.length} yemək</button>`+SP+FOODS.map(f=>`<button class="food" data-f="${f.id}" aria-label="${f.n}, ${f.p?cost(f)+' manat':'pulsuz'}"><svg viewBox="0 0 100 100">${f.d}</svg>${f.n}<small>${f.p?cost(f)+' ₼':'pulsuz'}</small></button>`).join('');
- if(r==='heyet')s.innerHTML=SP+B('a-reqs','Rəqs et')+(S.who==='tofiq'?'':B('a-zar','Zarafat de'))+B('a-kulek','Xəzri əssin')+B('a-qid','Qıdıqla');
+ if(r==='heyet')s.innerHTML=SP+(playing?B('a-reqs',`Dayandır<br><small>${esc(playing)}</small>`,true):B('a-reqs','Rəqs et'))+B('a-mus','Musiqi')+(S.who==='tofiq'?'':B('a-zar','Zarafat de'))+B('a-kulek','Xəzri əssin')+B('a-qid','Qıdıqla');
  if(r==='hamam')s.innerHTML=SP+B('a-kise','Kisə və köpük',tool==='kise')+B('a-dus','Su tök',tool==='dus');
  if(r==='yataq')s.innerHTML=B('a-yat',asleep?'Oyat':'Yatızdır',asleep)+(asleep?'':SP);
 }
@@ -183,7 +181,7 @@ $('#strip').onclick=e=>{const b=e.target.closest('button');if(!b)return;lastTouc
  if(b.dataset.q)chat(ASKS[b.dataset.q]);
  if(b.dataset.o&&quiz){const ok=+b.dataset.o===quiz[2],a=quiz[1][quiz[2]];if(ok){quiz=null;strip();act('jump',1900);const c=earn('tapmaca',10,5);pay(c);FX.coin();xp(3);speak(`Tapdın! ${a}! `+(c?'Al, 10 manat. Bir də deyim?':'Bu günlük pulum bitdi da, amma tapmacam çoxdu!'),'gulus')}else{b.disabled=true;b.style.opacity=.4;FX.bad();act('shake',500);speak('Yo-o-ox! Bir də fikirləş də!','gulus')}}
  if(b.dataset.f){if(!dragged)feed(b.dataset.f);dragged=false}
- if(id==='a-reqs')dance();if(id==='a-zar'){speak(joke(S.who),'gulus');act('laugh',2600);add('fun',5);xp(1)}
+ if(id==='a-reqs')playing?danceEnd():dance();if(id==='a-mus')open('musiqi');if(id==='a-zar'){speak(joke(S.who),'gulus');act('laugh',2600);add('fun',5);xp(1)}
  if(id==='a-kulek')wind();if(id==='a-qid')touch('belly');
  if(id==='a-kise'){tool='kise';strip();$('#say').textContent='Barmağınla üstümdə gəzdir, köpüklə məni!'}
  if(id==='a-dus'){tool='dus';strip();shower()}
@@ -220,7 +218,29 @@ $('#pet').addEventListener('pointerup',e=>{if(!down)return;down=null;if(S.room==
  touch(y>495?'foot':y>290?'belly':Math.abs(x-200)<38&&y>185?'nose':'pet')});
 $('#pet').addEventListener('pointercancel',()=>down=null);
 /* ── Dance ── */
-function dance(){if(asleep){line('sleep','');return}if(me().energy<15){line('tired','kedar');act('stretch',1600);return}delete $('#pet').dataset.act;dancing=Date.now()+6400;clearTimeout(moodT);mood='';line('dance','',false);clearTimeout(moodT);mood='';cls();beat();add('fun',S.who==='qurban'?28:14);add('energy',-6);xp(4);setTimeout(cls,6450)}
+/* Each character has its own dance and its own tunes; the player's own songs take turns with them. */
+const esc=t=>String(t).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');const turnOf={};let danceT,danceWho,playing='';
+const tunesOf=w=>[...Songs.list.map(s=>s.id),...Object.keys(TUNES).filter(k=>TUNES[k][0]===w)];
+function danceEnd(){if(!playing)return;clearInterval(danceT);playing='';dancing=0;Music.stop();cls();strip()}
+function dance(id){if(asleep){line('sleep','');return}if(me().energy<15){line('tired','kedar');act('stretch',1600);return}
+ danceEnd();const L=tunesOf(S.who);if(id===undefined){id=L[(turnOf[S.who]||0)%L.length];turnOf[S.who]=(turnOf[S.who]||0)+1}
+ const own=Songs.list.find(s=>s.id===id),a=audio(),loud=S.sound!==2&&a;let len=20,b=60/TUNES[tunesOf(S.who).find(k=>TUNES[k])][3];
+ delete $('#pet').dataset.act;clearTimeout(moodT);mood='';line('dance','',false);clearTimeout(moodT);mood='';
+ if(own){len=600;b=own.beat||b;if(loud)Music.song(own,a,bad=>{danceEnd();if(bad)speak('Bu mahnı açılmadı. Başqasını seç da!','kedar')});else len=20}
+ else{const r=loud?Music.tune(id,a):null;b=60/TUNES[id][3];len=r?r.len:20}
+ /* a waltz step fits any tune, but its beat must not become a blur */
+ if(own){while(b<.36)b*=2;while(b>.95)b/=2}
+ $('#pet').style.setProperty('--b',b.toFixed(4)+'s');playing=own?own.name:TUNES[id][1];danceWho=S.who;dancing=Date.now()+len*1000;cls();strip();
+ add('fun',S.who==='qurban'?28:14);add('energy',-6);xp(4);const ctx=loud&&Music.ctx();
+ danceT=setInterval(()=>{if(Date.now()>=dancing||asleep||S.who!==danceWho||S.room!=='heyet'||document.hidden||S.sound===2&&loud||(typeof Mic!=='undefined'&&Mic.state)||ctx&&ctx!==ac||stopGame)return danceEnd();if(loud)Music.duck(talkEnd>Date.now())},120)}
+/* have the next tune ready, so that the tap answers at once */
+const readyTune=()=>{if(asleep||S.sound===2)return;const L=tunesOf(S.who),k=L[(turnOf[S.who]||0)%L.length];if(TUNES[k])Music.render(k)};
+function musiqi(msg){$('#ttl').textContent='Musiqi';const row=(k,n,t,own)=>`<div class="tune"><button data-p="${k}"><b>${n}</b><span>${t}</span></button>${own?`<button data-d="${k}" class="del" aria-label="${n}: sil">Sil</button>`:''}</div>`;
+ const mine=Songs.list.map(s=>row(s.id,esc(s.name),'Sənin mahnın',1)).join(''),O=[S.who,...ORDER.filter(k=>k!==S.who)];
+ $('#body').innerHTML=`<div class="tunes"><label class="big addsong">Öz mahnını əlavə et<input type="file" accept="audio/*,.mp3,.m4a,.aac,.wav,.ogg" hidden></label><p id="songmsg">${msg||'“Leylican” kimi sevdiyin mahnının faylını (MP3, M4A) seç, hamı ona rəqs etsin. Mahnı yalnız sənin cihazında qalır, heç yerə göndərilmir.'}</p>${mine}<h3>Oyunun öz havaları</h3>${O.map(w=>Object.entries(TUNES).filter(([,t])=>t[0]===w).map(([k,t])=>row(k,t[1],`${CAST[w].name} · ${t[2]}`)).join('')).join('')}</div>`;
+ $('#body input').onchange=async e=>{const f=e.target.files[0];if(!f)return;$('#songmsg').textContent='Mahnı hazırlanır…';try{const s=await Songs.add(f);if($('.tunes'))musiqi(`“${esc(s.name)}” əlavə olundu. Ona toxun, rəqs başlasın!`)}catch(x){if($('#songmsg'))$('#songmsg').textContent=x.message}};
+ $('#body').onclick=async e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.d){if(!b.dataset.sure){b.dataset.sure=1;b.textContent='Silinsin?';return}if(playing)danceEnd();await Songs.del(+b.dataset.d);return musiqi()}if(b.dataset.p){shut();dance(TUNES[b.dataset.p]?b.dataset.p:+b.dataset.p)}}}
+Songs.load().then(()=>setTimeout(readyTune,2500));
 /* ── Xəzri: the north wind steals the hat ── */
 let hatAway=false;
 function wind(){if(hatAway||asleep||S.room!=='heyet')return;const h=HATS[me().hat];if(!h.d){speak('Papağım yoxdur ki, külək nə aparsın? Dolabdan birini ver!','gulus');return}
@@ -232,7 +252,7 @@ function wind(){if(hatAway||asleep||S.room!=='heyet')return;const h=HATS[me().ha
 }
 /* ── Sheets: wardrobe, games, dictionary ── */
 let stopGame=null,dressed=false;
-function open(k){$('#sheet').hidden=false;$('#body').innerHTML='';$('#ttl').textContent={dolab:'Dolab',oyun:'Oyunlar',luget:'Bakı lüğəti',dost:'Dostlar',menyu:'Menyu',otaq:'Dekor',manat:'Manat qazan'}[k];({dolab:()=>shop('dolab','hat'),otaq:()=>shop('otaq','wall'),manat:wallet,oyun:games,luget:()=>luget(),dost:friends,menyu:()=>menu('x')})[k]();$('#shut').focus()}
+function open(k){$('#sheet').hidden=false;$('#body').innerHTML='';$('#ttl').textContent={dolab:'Dolab',oyun:'Oyunlar',luget:'Bakı lüğəti',dost:'Dostlar',menyu:'Menyu',otaq:'Dekor',manat:'Manat qazan',musiqi:'Musiqi'}[k];({dolab:()=>shop('dolab','hat'),otaq:()=>shop('otaq','wall'),manat:wallet,oyun:games,luget:()=>luget(),dost:friends,menyu:()=>menu('x'),musiqi:()=>musiqi()})[k]();$('#shut').focus()}
 function shut(){stopGame?.();stopGame=null;$('#sheet').hidden=true;save();if(dressed){dressed=false;asleep?bed():act('twirl',1700)}}
 $('#shut').innerHTML=ICON.x;$('#shut').onclick=shut;$('#sheet').onclick=e=>{if(e.target.id==='sheet')shut()};addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#sheet').hidden)shut()});
 $('#side').onclick=e=>{const b=e.target.closest('button');if(b)open(b.dataset.open)};
@@ -321,7 +341,7 @@ setInterval(()=>{decay(1);if(asleep){add('energy',1.5);if(Math.random()<.35)floa
  if(Math.round(Date.now()/1000)%5===0){save();badge()}if(night()!==wasNight){wasNight=night();drawRoom()}
  if(need()!==shownNeed)cls();
  if(shownNeed&&!asleep&&!mood&&Date.now()>nextNeed&&Date.now()>talkEnd&&dancing<Date.now()&&!document.hidden&&!$('#pet').dataset.act){nextNeed=Date.now()+7000+Math.random()*4000;if(shownNeed==='yorgun'){yawn=performance.now()+1900;act('yawn',1900)}else if(shownNeed==='ac'){act('rub',2400);if(!(typeof INTRO!=='undefined'&&INTRO)&&navigator.userActivation?.hasBeenActive)FX.growl()}else if(shownNeed==='cirkli')act('itch',1800);else act('sigh',1900)}
- const n=Date.now(),quiet=n>talkEnd&&!busy&&!quiz&&!asks&&!train&&!$('#say').matches('.long')&&!asleep&&$('#sheet').hidden&&!$('#msg').value&&!document.hidden;
+ const n=Date.now(),quiet=n>talkEnd&&!playing&&!busy&&!quiz&&!asks&&!train&&!$('#say').matches('.long')&&!asleep&&$('#sheet').hidden&&!$('#msg').value&&!document.hidden;
  if(quiet&&S.room==='heyet'&&n>nextWind&&!calm){nextWind=n+80000+Math.random()*60000;lastTouch=n;return wind()}
  if(quiet&&n-lastTouch>28000){lastTouch=n;const p=me();const k=p.food<30?'hungry':p.clean<30?'dirty':p.energy<30?'tired':p.fun<30?'bored':'idle';line(k,k==='idle'?'sevinc':'kedar',!!navigator.userActivation?.hasBeenActive)}
 },1000);
