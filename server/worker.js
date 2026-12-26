@@ -4,8 +4,6 @@
 // Works at once with Cloudflare's own free AI (listening: Whisper, answers: Gemma + Wikipedia).
 // Better quality when these secrets are added in the Cloudflare dashboard: ANTHROPIC_API_KEY, ELEVENLABS_API_KEY.
 // Never write a key in this file.
-import { DurableObject } from 'cloudflare:workers';
-import { Buffer } from 'node:buffer';
 
 const WHO = {
   tofiq: ['Tofiq', 'a Caspian seal from Bakı (Maştağa), 35, bit of a taxi driver, fisherman and joker in a flat cap', 'Bakı street speech: qədeş, ədə, qağa, canuva dəysin, nağayrırsan, sənin; -nan for "with"', 'joking, warm', 'Neftçi; Fənərbaxça', 'Tells jokes.'],
@@ -44,7 +42,7 @@ const json = (o, status, cors) => new Response(JSON.stringify(o), { status, head
 
 export default {
   async fetch(req, env) {
-    const origin = req.headers.get('origin') || '', ok = (env.ORIGINS || '').split(',').map(s => s.trim()).includes(origin);
+    const origin = req.headers.get('origin') || '', ok = (env.ORIGINS || 'https://emilazizov1999.github.io,capacitor://localhost,https://localhost').split(',').map(s => s.trim()).includes(origin);
     const cors = { 'access-control-allow-origin': ok ? origin : 'null', 'access-control-allow-headers': 'content-type', 'access-control-allow-methods': 'POST,OPTIONS', vary: 'origin' };
     const path = new URL(req.url).pathname;
     if (req.method === 'OPTIONS') return new Response(null, { headers: cors });
@@ -62,7 +60,7 @@ export default {
         const buf = await req.arrayBuffer(); if (buf.byteLength < 800 || buf.byteLength > 2e6) return json({ error: 'bad audio' }, 400, cors);
         work = { buf, type };
       }
-      const gate = await env.COUNT.get(env.COUNT.idFromName('all')).hit(kind, req.headers.get('cf-connecting-ip') || 'x', kind === 'chat' ? +(env.DAILY_QUESTIONS || 150) : +(env.DAILY_VOICE || 300));
+      const gate = limit(kind, req.headers.get('cf-connecting-ip') || 'x', kind === 'chat' ? +(env.DAILY_QUESTIONS || 150) : +(env.DAILY_VOICE || 300));
       if (gate) return json({ error: gate }, 429, cors);
       return json(kind === 'chat' ? await chat(work, env) : await hear(work, env), 200, cors);
     } catch (e) { console.log(kind, String(e && e.message || e)); return json({ error: 'unavailable' }, 502, cors); }
@@ -109,8 +107,11 @@ async function hear({ buf, type }, env) {
 
 /* Cloudflare's free daily allowance: no key and no payment */
 async function freeHear(buf, env) {
-  const r = await env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio: Buffer.from(buf).toString('base64'), language: 'az', task: 'transcribe', vad_filter: true, condition_on_previous_text: false,
-    initial_prompt: 'Salam, Tofiq! Alim müəllim, necəsən? Fənərbaxça yoxsa Qalatasaray? Göy niyə mavidir? Bu gün Bakıda hava necədir?' });
+  const listen = prompt => env.AI.run('@cf/openai/whisper-large-v3-turbo', { audio, language: 'az', task: 'transcribe', vad_filter: true, condition_on_previous_text: false, initial_prompt: prompt });
+  const audio = base64(buf), score = r => { const t = String(r?.text || '').trim(); return !t ? 0 : /[\u0400-\u04ff]/.test(t) ? 1 : 2; };
+  let r = await listen('Azərbaycanca sual: Alim müəllim, ən hündür dağ hansıdır? Göy niyə mavidir? Fənərbaxçanı yoxsa Qalatasarayı tutursan? Mənə nağıl danış, necəsən?');
+  // it sometimes slips into Kazakh letters: listen once more
+  if (score(r) === 1) { const again = await listen('Salam! Bu cümlə Azərbaycan dilində, latın əlifbası ilə yazılıb: necəsən, qədeş, nə var, nə yox?'); if (score(again) === 2) r = again; }
   const text = String(r?.text || '').trim().slice(0, 600);
   // what Whisper writes when it heard only noise
   return { text: /^(altyaz|izlədiyiniz üçün|izlediğiniz için|abunə ol|abone ol|thank you|[.\s…!?-]*$)/i.test(text) ? '' : text };
@@ -136,14 +137,14 @@ async function freeChat({ who, messages }, env) {
   return { mood: k ? k[1].toLowerCase() : 'sevinc', text, src: used.map(n => ({ url: n.url, title: n.title })).slice(0, 3) };
 }
 
-/* One small counter for everyone: stops a runaway bill. Addresses stay in memory only and are never stored. */
-export class Count extends DurableObject {
-  seen = new Map();
-  async hit(kind, ip, max) {
-    const t = Date.now(), day = new Date(t + 4 * 36e5).toISOString().slice(0, 10), key = kind + ip, s = (this.seen.get(key) || []).filter(x => t - x < 864e5);
-    if (s.filter(x => t - x < 6e4).length >= 10) return 'slow down'; if (s.length >= Math.ceil(max / 2)) return 'enough today';
-    const d = (await this.ctx.storage.get(kind)) || { day, n: 0 }; if (d.day !== day) { d.day = day; d.n = 0; }
-    if (d.n >= max) return 'enough today'; d.n++; await this.ctx.storage.put(kind, d);
-    s.push(t); this.seen.set(key, s); if (this.seen.size > 5000) this.seen.clear(); return '';
-  }
+/* Limits. Cloudflare's free allowance stops by itself, so nothing can be billed there.
+   Addresses stay in memory only and are never stored. With paid keys, also set a spending limit at the provider. */
+const seen = new Map(); let day = '', total = { chat: 0, hear: 0 };
+function limit(kind, ip, max) {
+  const t = Date.now(), d = new Date(t + 4 * 36e5).toISOString().slice(0, 10), key = kind + ip;
+  if (d !== day) { day = d; total = { chat: 0, hear: 0 }; seen.clear(); }
+  const s = seen.get(key) || []; if (s.filter(x => t - x < 6e4).length >= 10) return 'slow down';
+  if (s.length >= Math.ceil(max / 2) || total[kind] >= max) return 'enough today';
+  total[kind]++; s.push(t); seen.set(key, s); if (seen.size > 5000) seen.clear(); return '';
 }
+const base64 = buf => { const u = new Uint8Array(buf); if (u.toBase64) return u.toBase64(); let s = ''; for (let i = 0; i < u.length; i += 32768) s += String.fromCharCode.apply(null, u.subarray(i, i + 32768)); return btoa(s); };
