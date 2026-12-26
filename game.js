@@ -96,32 +96,31 @@ function command(text){const n=norm(text).replace(/[?.!,]/g,' ').trim(),w=S.who,
  if(w==='elcin'&&/tapmaca/.test(n)||w==='agabala'&&/mesq|idman ed/.test(n)||w==='peri'&&/(alma|bag\w*) .*yig|^yig/.test(n)||w==='cefer'&&/^(mene )?(bir sey|yemek|xorek|pulsuz)\w* .*bisir/.test(n)||w==='fatma'&&/geyimim|qiymet|bal ver|nece gorun|yarasir/.test(n)){skill();return ok()}
  return false}
 async function chat(text){
- if(busy||!text)return;lastTouch=Date.now();
+ if(busy||!text)return;lastTouch=Date.now();if(Mic.state)Mic.stop?.();
  if(asleep){line('sleep','',true);return}
  if(command(text))return;
+ if(AI.url&&AI.ok===null){busy=true;await AI.agree();busy=false}
  busy=true;act('think',9000);$('#say').classList.remove('long');$('#say').textContent=S.who==='alim'?'Hmm, qoy kitablarıma baxım…':'Hmmm… qoy fikirləşim…';const who=S.who,h=hist[who]=hist[who]||[];h.push({role:'user',content:text});let r;
  if(sampler)try{
   const ctx=h.slice(-12);while(ctx[0]?.role!=='user')ctx.shift();
   const res=await sampler([{role:'user',content:askPrompt(who,me(),NEED[S.room][1])+'\n\nOyunçunun sözü: '+ctx[0].content},...ctx.slice(1)],{cache:false,...(who==='alim'&&canSearch?{webSearch:true}:{})});
   const x=res.text.replace(/\*\*|^#+ /gm,'').trim(),all=[...x.matchAll(/(sevinc|gulus|heyret|kedar|utan|istek)\s*\|/gi)],k=all[all.length-1];r=k?{mood:k[1].toLowerCase(),text:x.slice(k.index+k[0].length).trim()}:{mood:'sevinc',text:x};if(!r.text)r=null;else r.src=res.sources;
  }catch(e){if(e?.code==='not_granted')sampler=null}
- r=r||await smartReply(text,who);busy=false;delete $('#pet').dataset.act;if(!/^(sevinc|gulus|heyret|kedar|utan|istek)$/.test(r.mood))r.mood='sevinc';
+ if(!r&&AI.on&&Date.now()>AI.down&&!HARM.test(norm(text)))try{r=await AI.chat(who,text,h.slice(0,-1).slice(-8))}catch(e){if(e.status!==429)AI.down=Date.now()+30000}
+ r=r||await smartReply(text,who).catch(()=>localReply(text,who));busy=false;delete $('#pet').dataset.act;if(!/^(sevinc|gulus|heyret|kedar|utan|istek)$/.test(r.mood))r.mood='sevinc';
  h.push({role:'assistant',content:r.mood+'|'+r.text});if(h.length>24)h.splice(0,2);
  if(who!==S.who)return;speak(r.text,r.mood);sources(r.src);if(who==='qurban'&&r.text.includes('\n')){saz();act('saz',3400)}if(who==='sona'&&r.text.length>150)act('rock',12000);if(who==='tofiq'&&r.mood==='gulus')act('laugh',2200);tally('chat');add('fun',4);xp(who==='alim'?4:2);
 }
 /* mic: recognition in Azerbaijani first, dictation where that is refused */
-const SR=window.SpeechRecognition||window.webkitSpeechRecognition;let srOff=!SR,dict=null,rec=null;
-const micShow=()=>$('#mic').hidden=srOff&&!dict;
+let dict=null;const micShow=()=>$('#mic').hidden=!Mic.can&&!dict;
 window.claude?.use?.('dictation').then(d=>{dict=d;micShow();if(d){d.onPartial(({text})=>$('#msg').value=text);let full='';d.onFinal(({text})=>{full+=text+' ';$('#msg').value=full.trim()});d.onState(({state})=>{$('#mic').classList.toggle('on',state==='listening');if(state==='idle'&&full.trim()){const t=full.trim();full='';$('#msg').value='';chat(t)}})}}).catch(()=>{});
-$('#mic').onclick=()=>{
- audio();hush();if($('#mic').classList.contains('on')){rec?rec.stop():dict?.stop();return}
- if(!srOff){session('play-and-record');rec=new SR();rec.lang='az-AZ';rec.interimResults=true;let t='';
-  rec.onresult=e=>{t=[...e.results].map(r=>r[0].transcript).join('');$('#msg').value=t};
-  rec.onerror=e=>{if(/not-allowed|service|language|audio-capture/.test(e.error)){srOff=true;micShow();$('#say').textContent=dict?'Mikrofonu bir də bas, qədeş!':'Mikrofon burda işləmir, qədeş. Yaz, mən oxuyum!'}};
-  rec.onend=()=>{session('playback');$('#mic').classList.remove('on');rec=null;if(t.trim()){$('#msg').value='';chat(t.trim())}};
-  try{rec.start();$('#mic').classList.add('on')}catch{srOff=true;rec=null;micShow()}
- }else dict?.start().catch(e=>{if(e?.code==='not_granted'){dict=null;micShow()}});
-};
+const micUI={state(s){$('#mic').classList.toggle('on',s==='on');$('#mic').classList.toggle('wait',s==='wait'||s==='think');$('#mic').setAttribute('aria-pressed',s==='on');if(s==='on'){$('#say').classList.remove('long');$('#say').textContent='Qulaq asıram, danış…'}if(s==='think')$('#say').textContent='Eşitdim, bir saniyə…';if(!s){session('playback');audio()}},
+ partial(t){$('#msg').value=t},done(t){$('#msg').value='';$('#say').textContent=`“${t}”`;chat(t)},fail(c){$('#msg').value='';if(c==='keys')$('#msg').focus();speak(MICSAY[c]||MICSAY.none,'utan',false)},
+ /* the phone's speech service needs the sound system to itself */
+ audio(own){if(own===undefined){session('play-and-record');return audio()}if(own){session('play-and-record');ac?.suspend?.().catch(()=>{})}else{session('playback');ac?.resume?.().catch(()=>{});checkAudio()}}};
+$('#mic').onclick=()=>{if(busy)return;if(asleep){line('sleep','');return}lastTouch=Date.now();
+ if(dict){if($('#mic').classList.contains('on'))return dict.stop();dict.start().catch(e=>{if(e?.code==='not_granted'){dict=null;micShow()}});return}
+ if(!Mic.state){hush();VoiceBox.stop();clearTimeout(talkEnd);talkEnd=0}Mic.start(micUI).catch(()=>{Mic.end(micUI);micUI.fail('none')})};
 $('#chat').onsubmit=e=>{e.preventDefault();audio();const t=$('#msg').value.trim();$('#msg').value='';chat(t)};
 
 /* ── Progress ── */

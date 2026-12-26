@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "ay-tofiq",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "ai": { "binding": "AI" },
+  "observability": { "enabled": true },
+  "durable_objects": { "bindings": [{ "name": "COUNT", "class_name": "Count" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Count"] }],
+  "vars": {
+    "MODEL": "claude-haiku-5-5",
+    "ALIM_MODEL": "",
+    "DAILY_QUESTIONS": "150",
+    "DAILY_VOICE": "300",
+    "ORIGINS": "https://emilazizov1999.github.io,capacitor://localhost,https://localhost"
+  }
+}
