@@ -1,5 +1,5 @@
 // Game files: fresh copy when the network answers quickly, saved copy otherwise. Voice models are kept by voice/worker.js.
-const V='tofiq-12',VOICE='tofiq-voice-1';
+const V='tofiq-13',VOICE='tofiq-voice-1';
 const CORE=['./','index.html','capacitor.js','native.js','art.js','art2.js','art3.js','words.js','words2.js','voice.js','dialects.js','skills.js','talk.js','config.js','ai.js','brain.js','move.css','games.js','game.js','intro.js','voice-worker.js?v=3','voice/ort.wasm.min.js','fonts/fonts.css','manifest.webmanifest','icons/icon-192.png','privacy.html'];
 self.addEventListener('install',e=>e.waitUntil(caches.open(V).then(c=>c.addAll(CORE.map(u=>new Request(u,{cache:'reload'})))).then(()=>self.skipWaiting())));
 self.addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(x=>x.startsWith('tofiq-')&&x!==V&&x!==VOICE).map(x=>caches.delete(x)))).then(()=>self.clients.claim())));

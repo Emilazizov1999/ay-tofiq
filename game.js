@@ -72,7 +72,9 @@ const SIZE={kisi:10589285,qadin:10465229};
 VoiceBox.onprogress=(m,n)=>{if(m!==VOICE[S.who].m)return;const b=$('#load');b.hidden=false;b.textContent=`Səs yüklənir ${Math.min(99,Math.round(n/SIZE[m]*100))}%`};
 async function getVoice(who){const ok=await VoiceBox.prepare(who);$('#load').hidden=true;return ok}
 async function voiceFor(who,text,id,sec){if(typeof INTRO!=='undefined'&&INTRO)return;if(!audio())return;const fresh=()=>id===sayId&&who===S.who&&S.sound===0&&!asleep;
- try{if(!await getVoice(who)||!fresh())return;talkEnd=0;const m=mood,nd=need(),vm=(!m||m==='kedar'||m==='sevinc')&&nd?({yorgun:'yorgun',ac:'ac'}[nd]||'kedar'):m;await VoiceBox.speak(who,text.slice(0,1500),audio,()=>{if(id===sayId){talkEnd=Date.now()+90000;if(m)setMood(m,sec*1000+700)}},vm)}catch{}if(id===sayId)talkEnd=0}
+ try{const m=mood,nd=need(),vm=(!m||m==='kedar'||m==='sevinc')&&nd?({yorgun:'yorgun',ac:'ac'}[nd]||'kedar'):m,go=()=>{if(id===sayId){talkEnd=Date.now()+90000;if(m)setMood(m,sec*1000+700)}};
+  if(Eleven.can&&(await Eleven.speak(who,text.slice(0,1500),vm,audio,go)||!fresh())){if(id===sayId)talkEnd=0;return}
+  if(!await getVoice(who)||!fresh())return;talkEnd=0;await VoiceBox.speak(who,text.slice(0,1500),audio,go,vm)}catch{}if(id===sayId)talkEnd=0}
 function speak(text,m='sevinc',voice=true){
  const id=++sayId,el=$('#say');clearInterval(typing);el.textContent=text;const sec=clamp(text.length*.062,.9,40);el.classList.toggle('long',text.length>150);el.scrollTop=0;
  if(m==='sevinc'&&need())m='';
@@ -114,7 +116,7 @@ async function chat(text){
   const res=await sampler([{role:'user',content:askPrompt(who,me(),NEED[S.room][1])+'\n\nOyunçunun sözü: '+ctx[0].content},...ctx.slice(1)],{cache:false,...(who==='alim'&&canSearch?{webSearch:true}:{})});
   const x=res.text.replace(/\*\*|^#+ /gm,'').trim(),all=[...x.matchAll(/(sevinc|gulus|heyret|kedar|utan|istek)\s*\|/gi)],k=all[all.length-1];r=k?{mood:k[1].toLowerCase(),text:x.slice(k.index+k[0].length).trim()}:{mood:'sevinc',text:x};if(!r.text)r=null;else r.src=res.sources;
  }catch(e){if(e?.code==='not_granted')sampler=null}
- if(!r&&AI.on&&Date.now()>AI.down&&!HARM.test(norm(text)))try{r=await AI.chat(who,text,h.slice(0,-1).slice(-8))}catch(e){if(e.status!==429)AI.down=Date.now()+30000}
+ if(!r&&AI.on&&Date.now()>AI.down&&!HARM.test(norm(text)))try{r=await AI.chat(who,text,h.slice(0,-1).slice(-8));Eleven.fresh.add(r.text)}catch(e){if(e.status!==429)AI.down=Date.now()+30000}
  r=r||await smartReply(text,who).catch(()=>localReply(text,who));busy=false;delete $('#pet').dataset.act;if(!/^(sevinc|gulus|heyret|kedar|utan|istek)$/.test(r.mood))r.mood='sevinc';
  h.push({role:'assistant',content:r.mood+'|'+r.text});if(h.length>24)h.splice(0,2);
  if(who!==S.who)return;speak(r.text,r.mood);sources(r.src);if(who==='qurban'&&r.text.includes('\n')){saz();act('saz',3400)}if(who==='sona'&&r.text.length>150)act('rock',12000);if(who==='tofiq'&&r.mood==='gulus')act('laugh',2200);tally('chat');add('fun',4);xp(who==='alim'?4:2);
@@ -123,7 +125,7 @@ async function chat(text){
 let dict=null;const micShow=()=>$('#mic').hidden=!Mic.can&&!dict;
 window.claude?.use?.('dictation').then(d=>{dict=d;micShow();if(d){d.onPartial(({text})=>$('#msg').value=text);let full='';d.onFinal(({text})=>{full+=text+' ';$('#msg').value=full.trim()});d.onState(({state})=>{$('#mic').classList.toggle('on',state==='listening');if(state==='idle'&&full.trim()){const t=full.trim();full='';$('#msg').value='';chat(t)}})}}).catch(()=>{});
 const micUI={state(s){$('#mic').classList.toggle('on',s==='on');$('#mic').classList.toggle('wait',s==='wait'||s==='think');$('#mic').setAttribute('aria-pressed',s==='on');if(s==='on'){$('#say').classList.remove('long');$('#say').textContent='Qulaq asıram, danış…'}if(s==='think')$('#say').textContent='Eşitdim, bir saniyə…';if(!s){session('playback');audio()}},
- partial(t){$('#msg').value=t},done(t){$('#msg').value='';$('#say').textContent=`“${t}”`;chat(t)},fail(c,why){$('#msg').value='';if(c==='keys')$('#msg').focus();speak((MICSAY[c]||MICSAY.none)+(why?` (kod: ${why}, v12)`:''),'utan',false)},
+ partial(t){$('#msg').value=t},done(t){$('#msg').value='';$('#say').textContent=`“${t}”`;chat(t)},fail(c,why){$('#msg').value='';if(c==='keys')$('#msg').focus();speak((MICSAY[c]||MICSAY.none)+(why?` (kod: ${why}, v13)`:''),'utan',false)},
  /* the phone's speech service needs the sound system to itself */
  audio(own){if(own===undefined||own==='auto'){session(own||'play-and-record');return}if(own){session('play-and-record');ac?.suspend?.().catch(()=>{})}else{session('playback');ac?.resume?.().catch(()=>{});checkAudio()}}};
 $('#mic').onclick=()=>{if(busy)return;if(asleep){line('sleep','');return}lastTouch=Date.now();

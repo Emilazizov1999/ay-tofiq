@@ -68,3 +68,24 @@ const Mic={state:'',lang:(()=>{try{return localStorage.getItem('ay-tofiq-mic')||
   r.onspeechstart=()=>{clearTimeout(quiet)};r.onerror=e=>{err=e.error||'x'};r.onend=fin;this.stop=()=>{try{r.stop()}catch{}setTimeout(fin,1200)};
   r.start();this.state='on';h.state('on')}};
 const MICSAY={engine:'Mikrofon açılmadı. Oyunu tam bağla, yenidən aç, sonra bir də bas.',blocked:'Mikrofona icazə yoxdur. Telefonun ayarlarında bu tətbiqə (və ya brauzerə) mikrofon icazəsi ver, sonra yenə bas.',nomic:'Mikrofon tapılmadı. Qulaqlığı yoxla, ya da yaz.',silent:'Səsini eşitmədim. Mikrofonu bas, bir az yaxından və ucadan danış.',net:'Səsini aldım, amma internet zəifdir. Bir də cəhd et, ya da yaz.',busy:'Bu gün çox danışdıq, bir az dincəlim! Yaza bilərsən.',keys:'Klaviaturadakı mikrofonu bas və danış, sonra göndər!',again:'Mikrofonu bir də bas, indi hazıram!',phone:'Bu telefonun nitq xidməti burada işləmir. Yazı yerinə toxun və klaviaturadakı mikrofonu bas, ya da yaz.',none:'Bu brauzerdə mikrofon işləmir. Yaz, oxuyum!'};
+
+/* ── The professional voices ── come from the game's server; the voices made on the phone stay as the backup.
+   rate: a little lower for the big animals, a little higher for the smallest. */
+const Eleven={down:0,fresh:new Set(),run:0,src:[],fin:null,mem:new Map(),RATE:{tofiq:1,alim:.97,fatma:1,cefer:.92,agabala:.9,leyla:1.02,sona:.95,qurban:1,elcin:1.08,peri:.93},
+ get can(){return!!AI.url&&AI.ok!=='0'&&Date.now()>this.down&&navigator.onLine!==false},
+ stop(){this.run++;for(const s of this.src)try{s.stop()}catch{}this.src=[];this.fin?.(false);this.fin=null},
+ clean:t=>t.replace(/\p{Extended_Pictographic}/gu,' ').replace(/https?:\S+/g,' ').replace(/\s*\n\s*/g,'. ').replace(/([.!?,])\.\s/g,'$1 ').replace(/\s+/g,' ').trim(),
+ /* a first sentence, so the voice starts soon, then the rest in large pieces, which sound more natural */
+ parts(t){const s=t.match(/[^.!?…]+[.!?…]+["”)]*\s*|[^.!?…]+$/g)||[t],o=[];let c='';for(const x of s){const max=o.length?420:130;if(c&&(c+x).length>max){o.push(c.trim());c=''}c+=x}if(c.trim())o.push(c.trim());return o.flatMap(x=>x.length>690?x.match(/.{1,650}(?:\s|$)/g):[x])},
+ async get(who,text,mood,keep){const k=who+'|'+mood+'|'+text;if(this.mem.has(k))return this.mem.get(k);const u='https://voice.local/'+encodeURIComponent(k);let box=null;if(keep)try{box=await caches.open('aytofiq-spoken-1');const h=await box.match(u);if(h){const b=await h.arrayBuffer();this.mem.set(k,b);return b}}catch{}
+  const c=new AbortController(),t=setTimeout(()=>c.abort(),text.length>200?16000:9000);try{const r=await fetch(AI.url+'/say',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({who,text,mood,keep}),signal:c.signal});if(!r.ok)throw Object.assign(new Error('say'),{status:r.status});const b=await r.arrayBuffer();if(b.byteLength<500)throw new Error('empty');
+   if(keep){this.mem.set(k,b);if(this.mem.size>80)this.mem.delete(this.mem.keys().next().value);box?.put(u,new Response(b.slice(0),{headers:{'content-type':'audio/mpeg'}})).catch(()=>{})}return b}finally{clearTimeout(t)}},
+ /* true: heard or replaced by something newer · false: use the backup voice */
+ async speak(who,text,mood,getAc,onStart){this.stop();const me=this.run,nap=ms=>new Promise(r=>setTimeout(r,ms));await nap(170);if(me!==this.run)return true;
+  const nm=NAME.get(),keep=!this.fresh.has(text)&&!(nm&&text.includes(nm)),list=this.parts(this.clean(text)),jobs=list.map((p,i)=>i<2?this.get(who,p,mood,keep):null);jobs.forEach(j=>j?.catch(()=>{}));let ac=null,at=0,any=false;
+  for(let i=0;i<list.length;i++){let b;try{b=await(jobs[i]||(jobs[i]=this.get(who,list[i],mood,keep)));if(me!==this.run)return true;if(list[i+2]&&!jobs[i+2]){jobs[i+2]=this.get(who,list[i+2],mood,keep);jobs[i+2].catch(()=>{})}
+    if(!ac)for(let k=0;;k++){ac=getAc();if(ac?.state==='running')break;if(k>40||!ac)return true;await nap(100);if(me!==this.run)return true}
+    const a=await new Promise((y,n)=>{const r=ac.decodeAudioData(b.slice(0),y,n);r?.catch?.(n)});if(me!==this.run)return true;const s=ac.createBufferSource(),q=this.RATE[who]||1;s.buffer=a;s.playbackRate.value=q;s.connect(ac.destination);at=Math.max(at,ac.currentTime+.03);s.start(at);this.src.push(s);at+=a.duration/q+.06;if(!any){any=true;onStart?.()}
+   }catch(e){if(me!==this.run)return true;this.down=Date.now()+(e.status===429||e.status===503||e.status===502?600000:45000);if(!any)return false;break}}
+  const left=Math.max(0,at-ac.currentTime);await new Promise(r=>{this.fin=r;setTimeout(()=>{if(me===this.run){this.fin=null;this.src=[];r(true)}},left*1000)});return true}};
+{const s=VoiceBox.stop;VoiceBox.stop=()=>{s();Eleven.stop()}}
