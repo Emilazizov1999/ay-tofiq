@@ -29,7 +29,7 @@ let asleep=!!me().sleep,busy=false,mood='',moodT,typing,talkEnd=0,dancing=0,tool
 const level=()=>Math.floor(Math.sqrt(S.xp/40))+1;
 
 /* ── Sound: original synth effects, wordless mumble, 6/8 dance beat ── */
-let ac,acBad=false;const session=t=>{try{if(navigator.audioSession)navigator.audioSession.type=t}catch{}};
+let ac,acBad=false;const session=t=>{if(t==='playback'&&typeof Mic!=='undefined'&&Mic.state)return;try{if(navigator.audioSession)navigator.audioSession.type=t}catch{}};
 const audio=()=>{if(S.sound===2)return null;try{if(ac&&ac.state==='closed')ac=null;if(!ac){session('playback');ac=new(window.AudioContext||webkitAudioContext)()}if(ac.state!=='running')ac.resume().catch(()=>{})}catch{ac=null}return ac};
 /* Phones allow sound only after a finished tap, and can freeze it while the app is in the background.
    Every tap checks that sound is really running, and builds it anew if it is stuck. */
@@ -115,9 +115,9 @@ async function chat(text){
 let dict=null;const micShow=()=>$('#mic').hidden=!Mic.can&&!dict;
 window.claude?.use?.('dictation').then(d=>{dict=d;micShow();if(d){d.onPartial(({text})=>$('#msg').value=text);let full='';d.onFinal(({text})=>{full+=text+' ';$('#msg').value=full.trim()});d.onState(({state})=>{$('#mic').classList.toggle('on',state==='listening');if(state==='idle'&&full.trim()){const t=full.trim();full='';$('#msg').value='';chat(t)}})}}).catch(()=>{});
 const micUI={state(s){$('#mic').classList.toggle('on',s==='on');$('#mic').classList.toggle('wait',s==='wait'||s==='think');$('#mic').setAttribute('aria-pressed',s==='on');if(s==='on'){$('#say').classList.remove('long');$('#say').textContent='Qulaq asıram, danış…'}if(s==='think')$('#say').textContent='Eşitdim, bir saniyə…';if(!s){session('playback');audio()}},
- partial(t){$('#msg').value=t},done(t){$('#msg').value='';$('#say').textContent=`“${t}”`;chat(t)},fail(c){$('#msg').value='';if(c==='keys')$('#msg').focus();speak(MICSAY[c]||MICSAY.none,'utan',false)},
+ partial(t){$('#msg').value=t},done(t){$('#msg').value='';$('#say').textContent=`“${t}”`;chat(t)},fail(c,why){$('#msg').value='';if(c==='keys')$('#msg').focus();speak((MICSAY[c]||MICSAY.none)+(why?` (kod: ${why}, v11)`:''),'utan',false)},
  /* the phone's speech service needs the sound system to itself */
- audio(own){if(own===undefined){session('play-and-record');return audio()}if(own){session('play-and-record');ac?.suspend?.().catch(()=>{})}else{session('playback');ac?.resume?.().catch(()=>{});checkAudio()}}};
+ audio(own){if(own===undefined||own==='auto'){session(own||'play-and-record');return}if(own){session('play-and-record');ac?.suspend?.().catch(()=>{})}else{session('playback');ac?.resume?.().catch(()=>{});checkAudio()}}};
 $('#mic').onclick=()=>{if(busy)return;if(asleep){line('sleep','');return}lastTouch=Date.now();
  if(dict){if($('#mic').classList.contains('on'))return dict.stop();dict.start().catch(e=>{if(e?.code==='not_granted'){dict=null;micShow()}});return}
  if(!Mic.state){hush();VoiceBox.stop();clearTimeout(talkEnd);talkEnd=0}Mic.start(micUI).catch(()=>{Mic.end(micUI);micUI.fail('none')})};
