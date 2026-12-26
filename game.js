@@ -84,6 +84,14 @@ function speak(text,m='sevinc',voice=true){
  if(!tts)return;
  talkEnd=Date.now()+90000;tts.speak(forVoice(text).slice(0,1900),{voice:CAST[S.who].voice,rate:PACE[S.who],language:lang}).then(()=>{if(id===sayId)talkEnd=0},e=>{if(e?.code==='not_granted'){tts=null;ttsOff=true}if(id===sayId)talkEnd=Date.now()+sec*1000});
 }
+/* The face must stay visible: when the words would reach it, they go below the chin and the character steps up a little */
+function place(){const el=$('#say'),pet=$('#pet'),st=$('#stage');el.classList.remove('low');el.style.maxHeight='';for(const x of['#cast','#side'])$(x).style.maxHeight='';const H=pet.offsetHeight,T=pet.offsetTop;if(!H||asleep){pet.style.translate='';return}
+ const p=pet.getBoundingClientRect(),q=pet.querySelector('.headg')?.getBoundingClientRect(),top=q?clamp((q.top-p.top)/p.height,0,.5):.05,chin=q?clamp((q.bottom-p.top)/p.height,.35,.74):.5;
+ if(el.offsetTop+el.offsetHeight<=T+top*H+10){pet.style.translate='';return}
+ const up=clamp(T+top*H-el.offsetTop,0,st.offsetHeight*.3);pet.style.translate=`0 ${-up}px`;el.classList.add('low');el.style.maxHeight=Math.max(96,st.offsetHeight-(T-up+chin*H)-14)+'px';
+ /* on small screens the side buttons shorten and scroll instead of lying on the text */
+ for(const x of['#cast','#side']){const b=$(x),room=el.offsetTop-b.offsetTop-6;if(b.offsetHeight>room)b.style.maxHeight=Math.max(54,room)+'px'}}
+new MutationObserver(place).observe($('#say'),{childList:true,characterData:true,subtree:true});addEventListener('resize',place);
 const line=(k,m,v)=>speak(pick(sayOf(S.who,k)),m,v);
 function sources(a){const l=(a||[]).filter(s=>/^https:\/\//.test(s.url)).slice(0,3);if(!l.length)return;const d=document.createElement('div');d.className='src';for(const s of l){const x=document.createElement('a');x.href=s.url;x.target='_blank';x.rel='noopener';try{x.textContent=new URL(s.url).hostname.replace('www.','')}catch{continue}d.append(x)}$('#say').append(d)}
 /* "dance!", "sleep!", "a riddle!" typed or spoken work like the buttons */
@@ -115,7 +123,7 @@ async function chat(text){
 let dict=null;const micShow=()=>$('#mic').hidden=!Mic.can&&!dict;
 window.claude?.use?.('dictation').then(d=>{dict=d;micShow();if(d){d.onPartial(({text})=>$('#msg').value=text);let full='';d.onFinal(({text})=>{full+=text+' ';$('#msg').value=full.trim()});d.onState(({state})=>{$('#mic').classList.toggle('on',state==='listening');if(state==='idle'&&full.trim()){const t=full.trim();full='';$('#msg').value='';chat(t)}})}}).catch(()=>{});
 const micUI={state(s){$('#mic').classList.toggle('on',s==='on');$('#mic').classList.toggle('wait',s==='wait'||s==='think');$('#mic').setAttribute('aria-pressed',s==='on');if(s==='on'){$('#say').classList.remove('long');$('#say').textContent='Qulaq asıram, danış…'}if(s==='think')$('#say').textContent='Eşitdim, bir saniyə…';if(!s){session('playback');audio()}},
- partial(t){$('#msg').value=t},done(t){$('#msg').value='';$('#say').textContent=`“${t}”`;chat(t)},fail(c,why){$('#msg').value='';if(c==='keys')$('#msg').focus();speak((MICSAY[c]||MICSAY.none)+(why?` (kod: ${why}, v11)`:''),'utan',false)},
+ partial(t){$('#msg').value=t},done(t){$('#msg').value='';$('#say').textContent=`“${t}”`;chat(t)},fail(c,why){$('#msg').value='';if(c==='keys')$('#msg').focus();speak((MICSAY[c]||MICSAY.none)+(why?` (kod: ${why}, v12)`:''),'utan',false)},
  /* the phone's speech service needs the sound system to itself */
  audio(own){if(own===undefined||own==='auto'){session(own||'play-and-record');return}if(own){session('play-and-record');ac?.suspend?.().catch(()=>{})}else{session('playback');ac?.resume?.().catch(()=>{});checkAudio()}}};
 $('#mic').onclick=()=>{if(busy)return;if(asleep){line('sleep','');return}lastTouch=Date.now();

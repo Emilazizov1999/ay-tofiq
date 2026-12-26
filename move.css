@@ -61,3 +61,10 @@
 #pet[data-act=rub] .r .sw,#pet[data-act=rub] .l .sw{animation:rub .6s ease-in-out infinite}@keyframes rub{0%,100%{transform:rotate(34deg)}50%{transform:rotate(20deg) translateY(-12px)}}#pet[data-act=rub] .whole{animation:eatB .6s ease-in-out infinite}
 #pet[data-act=itch] .r .sw{animation:tkA .16s ease-in-out infinite alternate}#pet[data-act=itch] .whole{animation:tk .3s ease-in-out infinite}
 #pet[data-act=sigh] .whole{animation:sgh 1.9s ease-in-out}@keyframes sgh{30%{transform:scale(.98,1.035)}70%{transform:scale(1.03,.95)}}
+
+/* long answers sit under the chin, never over the face */
+#pet{transition:translate .35s ease-out}
+#say.low{top:auto!important;bottom:8px;width:min(680px,calc(100% - 20px));max-height:40%;overflow-y:auto;text-align:left;text-wrap:wrap;font-size:16px;font-weight:600;touch-action:pan-y;padding:10px 14px 11px}
+#say.low::after{display:none}
+@media(prefers-reduced-motion:reduce){#pet{transition:none}}
+#side{overflow-y:auto;scrollbar-width:none;touch-action:pan-y;padding-bottom:4px;border-radius:18px}#side::-webkit-scrollbar{display:none}
