@@ -156,11 +156,11 @@ const base64 = buf => { const u = new Uint8Array(buf); if (u.toBase64) return u.
 
 /* ── Voices ── one ElevenLabs voice per character; s = clone strength keeps the native speaker's own pronunciation */
 const CASTING = {
-  tofiq: { id: '8A0lsaAyqqdOEdqG2HVj', tag: 'Baku street accent, joking', s: .3 }, alim: { id: 'ZQJv3hwvRAIC7fvWZ1Qr', tag: 'wise old teacher, Karabakh accent', s: .3 },
-  fatma: { id: 'BSUWh3WMOo1ZcNYKH87p', tag: 'Sheki accent, melodic, teasing', s: .3 }, cefer: { id: '4sx2LsYKm5rsXZyU31ja', tag: 'Ganja accent, hearty', s: .3 },
-  agabala: { id: 'Nixt8tE3wPMyiOvLshXG', tag: 'Nakhchivan accent, loud, proud', s: .3 }, leyla: { id: 'DZaip8UahF0Qri1FxU8M', tag: 'Russian accent, bright', s: 0 },
-  sona: { id: '8UWirMUVst95vxLkBRKZ', tag: 'very old, slow, gentle' }, qurban: { id: 'IVMbfLv3KqUc4qDj6Yif', tag: 'Qazakh accent, folk bard', s: .3 },
-  elcin: { id: 'PjV6Ef5ZaPPmnBRX9v2R', tag: 'cheeky, fast' }, peri: { id: 'TF7KyCMQ6527xmM5jUw4', tag: 'Quba village accent, calm', s: .3 }
+  tofiq: { id: '8A0lsaAyqqdOEdqG2HVj', tag: 'Baku accent, joking', s: .3 }, alim: { id: 'ZQJv3hwvRAIC7fvWZ1Qr', tag: 'wise, Karabakh accent', s: .3 },
+  fatma: { id: 'BSUWh3WMOo1ZcNYKH87p', tag: 'Sheki accent, teasing', s: .3 }, cefer: { id: '4sx2LsYKm5rsXZyU31ja', tag: 'Ganja accent, hearty', s: .3 },
+  agabala: { id: 'Nixt8tE3wPMyiOvLshXG', tag: 'Nakhchivan accent, proud', s: .3 }, leyla: { id: 'DZaip8UahF0Qri1FxU8M', tag: 'Russian accent', s: 0 },
+  sona: { id: '8UWirMUVst95vxLkBRKZ', tag: 'old, slow' }, qurban: { id: 'IVMbfLv3KqUc4qDj6Yif', tag: 'Qazakh accent', s: .3 },
+  elcin: { id: 'PjV6Ef5ZaPPmnBRX9v2R', tag: 'cheeky, fast' }, peri: { id: 'TF7KyCMQ6527xmM5jUw4', tag: 'Quba accent, calm', s: .3 }
 };
 const FEEL = { gulus: 'laughing', heyret: 'surprised', kedar: 'sad', utan: 'shy, quiet', istek: 'hopeful', yorgun: 'tired, sighing', ac: 'hungry, whining' };
 function readSay(b) {
@@ -172,9 +172,9 @@ async function say({ who, text, mood, keep }, env, req, cors) {
   const head = { ...cors, 'content-type': 'audio/mpeg', 'cache-control': 'no-store' }, c = CASTING[who];
   const key = 's2:' + [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode([who, c.id, mood, text].join('|'))))].map(x => x.toString(16).padStart(2, '0')).join('');
   if (env.VOICE) { const old = await env.VOICE.get(key, 'arrayBuffer'); if (old) return new Response(old, { headers: head }); }
-  const gate = limit('say', req.headers.get('cf-connecting-ip') || 'x', 1200, 25); if (gate) return json({ error: gate }, 429, cors);
+  const gate = limit('say', req.headers.get('cf-connecting-ip') || 'x', 4000, 60); if (gate) return json({ error: gate }, 429, cors);
   const spentKey = 'spent:' + new Date(Date.now() + 4 * 36e5).toISOString().slice(0, 10), spent = env.VOICE ? +(await env.VOICE.get(spentKey) || 0) : 0;
-  if (spent >= +(env.DAILY_CREDITS || 4000)) return json({ error: 'enough today' }, 429, cors);
+  if (spent >= +(env.DAILY_CREDITS || 10000)) return json({ error: 'enough today' }, 429, cors);
   const line = `[${c.tag}${mood ? ', ' + FEEL[mood] : ''}] ${text}`, model = env.SPEAK_MODEL || 'eleven_v4_turbo';
   const ask = clone => fetch(`https://api.elevenlabs.io/v1/text-to-speech/${c.id}?output_format=mp3_44100_64`, { method: 'POST', signal: AbortSignal.timeout(20000), headers: { 'xi-api-key': env.ELEVENLABS_API_KEY, 'content-type': 'application/json' },
     body: JSON.stringify({ text: line, model_id: model, language_code: 'az', voice_settings: { stability: .5, similarity_boost: .75, ...(clone && c.s ? { clone_strength: c.s } : {}) } }) });

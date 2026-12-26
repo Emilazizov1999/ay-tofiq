@@ -29,7 +29,7 @@ function startIntro({S,FX,SIZE,speak,line,act,takeGreet,isAsleep}){const box=doc
  const show=()=>{if(shown)return;shown=true;box.classList.add('ready');play.disabled=false;play.focus({preventScroll:true})};
  const tick=()=>{if(!INTRO)return;const t=(performance.now()-t0)/1500,ok=S.sound!==0||VoiceBox.ready[model()],v=Math.min(1,t)*(ok?1:Math.max(.35,part));bar.style.width=Math.round(v*100)+'%';txt.textContent=ok&&t>=1?'Hazırdır!':part?`Səslər yüklənir ${Math.round(part*100)}%`:'Yüklənir…';if(t>=1)show();if(ok&&t>=1){box.classList.add('full');return}requestAnimationFrame(tick)};tick();
  play.onclick=()=>{if(!INTRO)return;INTRO=false;FX.coin();for(const s of['#stage','#dock'])document.querySelector(s)?.removeAttribute('inert');box.classList.add('bye');setTimeout(()=>box.remove(),650);VoiceBox.onprogress=old;
-  setTimeout(()=>{const g=takeGreet();if(isAsleep()){line('sleep','');return}speak(g&&g.who===S.who?g.text:pick(sayOf(S.who,'hello')));act('wave',2200)},420)};
+  setTimeout(()=>{const g=takeGreet();if(isAsleep()){line('sleep','');return}speak(g&&g.who===S.who?g.text:pick(Eleven.choose(S.who,sayOf(S.who,'hello'))));act('wave',2200)},420)};
 }
 /* whatever goes wrong here, the game itself must still open */
 function openIntro(G){try{startIntro(G)}catch(e){INTRO=false;document.getElementById('intro')?.remove();for(const s of['#stage','#dock'])document.querySelector(s)?.removeAttribute('inert')}}
