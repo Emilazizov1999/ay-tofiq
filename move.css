@@ -96,3 +96,4 @@
 #say.low::after{display:none}
 @media(prefers-reduced-motion:reduce){#pet{transition:none}}
 #side{overflow-y:auto;scrollbar-width:none;touch-action:pan-y;padding-bottom:4px;border-radius:18px}#side::-webkit-scrollbar{display:none}
+.prev .price{font-size:17px;line-height:1.2;color:#ffe08a}

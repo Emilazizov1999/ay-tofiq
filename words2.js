@@ -11,8 +11,8 @@ Object.assign(PERSONA,{
 const SKILL={
  tofiq:{b:'Lətifə danış',d:'Bakı lətifələri danışır',p:'Xəzridə tutduğun papaq üçün 30 manat verir'},
  alim:{b:'Sual ver',d:'Elmdən, tarixdən sualına cavab verir',p:'Söhbətdən ikiqat təcrübə qazandırır'},
- fatma:{b:'Geyimimi qiymətləndir',d:'Geyiminə 10 üzərindən bal verir',p:'Dolabda hər şey 25% ucuzdur'},
- cefer:{b:'Pulsuz bişir',d:'Hər 4 dəqiqədən bir pulsuz xörək bişirir, resept verir',p:'Bütün yeməklər 25% ucuzdur'},
+ fatma:{b:'Geyimimi qiymətləndir',d:'Geyiminə 10 üzərindən bal verir',p:'Hər yeni geyimdən əlavə kef alır'},
+ cefer:{b:'Pulsuz bişir',d:'Hər 4 dəqiqədən bir pulsuz xörək bişirir, resept verir',p:'Yeməklər onu 25% çox doydurur'},
  agabala:{b:'Məşq edək',d:'8 saniyəlik məşqdə toxunuşla manat qazandırır',p:'Gücü iki dəfə yavaş azalır'},
  leyla:{b:'Söz öyrət',d:'İngilis, rus və türk dillərinə tərcümə edir',p:'Hər yeni söz üçün təcrübə verir'},
  sona:{b:'Nağıl danış',d:'Qısa Abşeron nağılları danışır',p:'Bütün ehtiyacları yavaş azalır'},
